@@ -1,0 +1,39 @@
+<div style="display: flex; height: 100vh; font-family: sans-serif; background-color: #f8fafc;">
+  
+  <aside style="width: 260px; min-height: 100vh; background-color: #1e293b; color: #f1f5f9; display: flex; flex-direction: column;">
+    <div style="padding: 20px; font-size: 22px; font-weight: bold; border-bottom: 1px solid #334155;">
+      <span style="color: #10b981;">Whats</span>Promo
+    </div>
+    
+    <nav style="padding: 20px; display: flex; flex-direction: column; gap: 10px;">
+      <a routerLink="/dashboard" style="color: #f1f5f9; text-decoration: none; padding: 10px; border-radius: 6px; background-color: #0f172a; font-weight: bold; cursor: pointer;">Dashboard</a>
+      <a routerLink="/contacts" style="color: #94a3b8; text-decoration: none; padding: 10px; border-radius: 6px; cursor: pointer;">Contacts</a>
+      <a routerLink="/campaigns" style="color: #94a3b8; text-decoration: none; padding: 10px; border-radius: 6px; cursor: pointer;">Campaigns</a>
+      <a routerLink="/templates" style="color: #94a3b8; text-decoration: none; padding: 10px; border-radius: 6px; cursor: pointer;">Templates</a>
+      <a routerLink="/settings" style="color: #94a3b8; text-decoration: none; padding: 10px; border-radius: 6px; cursor: pointer;">Settings</a>
+    </nav>
+
+    <div style="flex: 1;"></div>
+
+    <div style="padding: 20px; border-top: 1px solid #334155;">
+      <a href="#" style="color: #f43f5e; text-decoration: none; font-size: 14px;">Logout</a>
+    </div>
+  </aside>
+
+  <div style="flex: 1; display: flex; flex-direction: column;">
+    <header style="height: 60px; background-color: white; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: space-between; padding: 0 30px;">
+      <div style="font-weight: 600; color: #334155;">Corporate Platform</div>
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <div style="text-align: right;">
+          <div style="font-size: 14px; font-weight: 600; color: #334155;">Alaa Aldeyab</div>
+          <div style="font-size: 12px; color: #94a3b8;">Trainee Developer</div>
+        </div>
+      </div>
+    </header>
+
+    <main style="padding: 40px; flex: 1; background-color: #f8fafc;">
+      <router-outlet></router-outlet>
+    </main>
+  </div>
+
+</div>
