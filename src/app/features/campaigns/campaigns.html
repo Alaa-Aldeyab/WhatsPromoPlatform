@@ -1,44 +1,228 @@
-<div style="font-family: sans-serif;">
-  
-  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
+<div class="font-sans">
+
+  <!-- Page Header -->
+  <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
     <div>
-      <h2 style="margin: 0; color: #1e293b;">الحملات التسويقية (Campaigns)</h2>
-      <p style="margin: 4px 0 0 0; color: #64748b; font-size: 14px;">تابع حالة حملات الواتساب المرسلة وجدول الحملات الجديدة.</p>
+      <h1 class="text-2xl font-semibold text-slate-900">Campaigns</h1>
+      <p class="mt-1 text-sm text-slate-500">Track and manage your WhatsApp marketing campaigns.</p>
     </div>
-    <button style="background-color: #0284c7; color: white; border: none; padding: 10px 18px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 14px;">
-      + إطلاق حملة جديدة
+    <button
+      id="create-campaign-btn"
+      type="button"
+      (click)="openModal()"
+      class="inline-flex items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 active:scale-95"
+    >
+      <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+      </svg>
+      Create Campaign
     </button>
   </div>
 
-  <div style="background-color: white; border-radius: 12px; border: 1px solid #e2e8f0; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
-    <table style="width: 100%; border-collapse: collapse; text-align: right; direction: rtl;">
-      <thead>
-        <tr style="background-color: #f8fafc; border-bottom: 1px solid #e2e8f0;">
-          <th style="padding: 14px 20px; color: #475569; font-size: 14px; font-weight: 600;">اسم الحملة</th>
-          <th style="padding: 14px 20px; color: #475569; font-size: 14px; font-weight: 600;">القالب المستخدم</th>
-          <th style="padding: 14px 20px; color: #475569; font-size: 14px; font-weight: 600;">التاريخ</th>
-          <th style="padding: 14px 20px; color: #475569; font-size: 14px; font-weight: 600;">الحالة</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr style="border-bottom: 1px solid #e2e8f0;">
-          <td style="padding: 16px 20px; color: #1e293b; font-weight: 500;">حملة عيد الأضحى المبارك</td>
-          <td style="padding: 16px 20px; color: #64748b; font-size: 14px;">عرض نهاية الأسبوع المحدود</td>
-          <td style="padding: 16px 20px; color: #64748b; font-size: 14px;">2026-06-03</td>
-          <td style="padding: 16px 20px;">
-            <span style="background-color: #dcfce7; color: #15803d; padding: 4px 8px; border-radius: 9999px; font-size: 12px; font-weight: 600;">مكتملة ✨</span>
-          </td>
-        </tr>
-        <tr style="border-bottom: 1px solid #e2e8f0;">
-          <td style="padding: 16px 20px; color: #1e293b; font-weight: 500;">تنبيهات المشتركين الجدد</td>
-          <td style="padding: 16px 20px; color: #64748b; font-size: 14px;">رسالة الترحيب التلقائية</td>
-          <td style="padding: 16px 20px; color: #64748b; font-size: 14px;">جاري الإرسال...</td>
-          <td style="padding: 16px 20px;">
-            <span style="background-color: #e0e7ff; color: #4338ca; padding: 4px 8px; border-radius: 9999px; font-size: 12px; font-weight: 600;">قيد التنفيذ ⚙️</span>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+  <!-- Search Box -->
+  <div class="mb-5">
+    <div class="relative w-full max-w-sm">
+      <svg
+        class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400"
+        xmlns="http://www.w3.org/2000/svg"
+        fill="none"
+        viewBox="0 0 24 24"
+        stroke-width="2"
+        stroke="currentColor"
+      >
+        <path stroke-linecap="round" stroke-linejoin="round"
+          d="m21 21-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0Z" />
+      </svg>
+      <input
+        id="campaigns-search"
+        type="text"
+        placeholder="Search campaigns..."
+        [ngModel]="searchQuery()"
+        (ngModelChange)="onSearch($event)"
+        class="w-full rounded-2xl border border-slate-200 bg-slate-50 py-3 pl-9 pr-4 text-sm text-slate-900 outline-none transition focus:border-emerald-400 focus:bg-white"
+      />
+    </div>
   </div>
 
+  <!-- Table Card -->
+  <div class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+
+    <div class="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+      <span class="text-sm font-medium text-slate-700">All Campaigns</span>
+      <span class="text-sm text-slate-500">{{ filteredCampaigns().length }} campaigns</span>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="min-w-full border-separate border-spacing-0 text-sm text-slate-700">
+        <thead class="bg-slate-50 text-left text-xs uppercase tracking-[0.16em] text-slate-500">
+          <tr>
+            <th class="px-6 py-3">Campaign Name</th>
+            <th class="px-6 py-3">Status</th>
+            <th class="px-6 py-3">Estimated Recipients</th>
+            <th class="px-6 py-3">Date</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 bg-white">
+          <tr
+            *ngFor="let campaign of filteredCampaigns()"
+            class="transition hover:bg-slate-50"
+          >
+            <td class="px-6 py-4 font-medium text-slate-900 whitespace-nowrap">{{ campaign.name }}</td>
+            <td class="px-6 py-4">
+              <span
+                class="inline-flex rounded-full px-3 py-1 text-xs font-semibold"
+                [ngClass]="statusChipClass(campaign.status)"
+              >
+                {{ campaign.status }}
+              </span>
+            </td>
+            <td class="px-6 py-4 text-slate-600">{{ campaign.estimatedRecipients | number }}</td>
+            <td class="px-6 py-4 text-slate-600 whitespace-nowrap">{{ campaign.date }}</td>
+          </tr>
+
+          <!-- Empty state -->
+          <tr *ngIf="filteredCampaigns().length === 0">
+            <td colspan="4" class="px-6 py-16 text-center">
+              <div class="flex flex-col items-center gap-2 text-slate-400">
+                <svg class="h-8 w-8 text-slate-300" xmlns="http://www.w3.org/2000/svg" fill="none"
+                  viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round"
+                    d="m21 21-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0Z" />
+                </svg>
+                <span class="text-sm font-medium">No campaigns match your search.</span>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Footer -->
+    <div class="border-t border-slate-100 bg-slate-50 px-6 py-3">
+      <span class="text-xs text-slate-400">
+        Showing {{ filteredCampaigns().length }} of {{ allCampaigns.length }} campaigns
+      </span>
+    </div>
+
+  </div>
+
+  <!-- Create Campaign Modal -->
+  <div
+    *ngIf="isModalOpen()"
+    class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 px-4 py-6"
+  >
+    <div class="relative w-full max-w-lg rounded-[2rem] bg-white p-8 shadow-2xl">
+
+      <!-- Header -->
+      <div class="mb-6 flex items-start justify-between gap-4">
+        <div>
+          <h2 class="text-xl font-semibold text-slate-900">Create Campaign</h2>
+          <p class="mt-1 text-sm text-slate-500">Set up a new WhatsApp marketing campaign.</p>
+        </div>
+        <button
+          type="button"
+          (click)="closeModal()"
+          class="rounded-xl p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
+        >
+          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+        <!-- Step 1 — Campaign Name -->
+<div class="flex flex-col gap-4">
+  <!-- Progress Indicator -->
+  <p class="text-sm text-slate-500">Step {{currentStep()}} of {{TOTAL_STEPS}}</p>
+
+  <!-- Step 1: Campaign Name -->
+  <ng-container *ngIf="currentStep() === 1">
+    <label class="text-sm font-medium text-slate-700" for="campaign-name-input">Campaign Name</label>
+    <input id="campaign-name-input" type="text" placeholder="Enter campaign name"
+           [value]="campaignName()" (input)="onNameInput($event.target.value)"
+           class="w-full rounded-2xl border border-slate-200 bg-slate-50 py-3 px-4 text-sm text-slate-900 outline-none transition focus:border-emerald-400 focus:bg-white" />
+    <p *ngIf="nameTouched() && nameError()" class="text-sm text-rose-600">{{nameError()}}</p>
+  </ng-container>
+
+  <!-- Step 2: Template Selection -->
+  <ng-container *ngIf="currentStep() === 2">
+    <p class="text-sm font-medium text-slate-700 mb-2">Select a Template</p>
+    <div class="grid gap-2">
+      <label *ngFor="let tpl of templates" class="flex items-center space-x-2">
+        <input type="radio" [value]="tpl.id" name="template" [ngModel]="templateId()" (ngModelChange)="templateId.set($event)" (change)="templateTouched.set(true)" class="h-4 w-4 text-emerald-600 border-gray-300 rounded" />
+        <span class="text-sm">{{tpl.name}} - {{tpl.description}}</span>
+      </label>
+    </div>
+    <p *ngIf="templateTouched() && templateError()" class="text-sm text-rose-600">{{templateError()}}</p>
+  </ng-container>
+
+  <!-- Step 3: Media Upload (optional) -->
+  <ng-container *ngIf="currentStep() === 3">
+    <p class="text-sm font-medium text-slate-700 mb-2">Upload Media (optional)</p>
+    <input type="file" (change)="onMediaSelected($event)" class="w-full text-sm" />
+    <div *ngIf="mediaPreviewUrl()" class="mt-2">
+      <img *ngIf="mediaFile()?.type?.startsWith('image')" [src]="mediaPreviewUrl()" class="max-h-40 object-contain" />
+      <video *ngIf="mediaFile()?.type?.startsWith('video')" [src]="mediaPreviewUrl()" controls class="max-h-40 w-full"></video>
+    </div>
+  </ng-container>
+
+  <!-- Step 4: Audience Selection -->
+  <ng-container *ngIf="currentStep() === 4">
+    <label class="text-sm font-medium text-slate-700" for="audience-select">Select Audience</label>
+    <select id="audience-select" [ngModel]="audienceId()" (ngModelChange)="audienceId.set($event)" (change)="audienceTouched.set(true)"
+            class="w-full rounded-2xl border border-slate-200 bg-slate-50 py-3 px-4 text-sm text-slate-900 outline-none focus:border-emerald-400">
+      <option [ngValue]="null">-- Choose audience --</option>
+      <option *ngFor="let aud of audiences" [value]="aud.id">
+        {{aud.name}} ({{aud.count}} recipients)
+      </option>
+    </select>
+    <p *ngIf="audienceTouched() && audienceError()" class="text-sm text-rose-600">{{audienceError()}}</p>
+  </ng-container>
+
+  <!-- Step 5: Scheduling -->
+  <ng-container *ngIf="currentStep() === 5">
+    <p class="text-sm font-medium text-slate-700 mb-2">Schedule</p>
+    <div class="flex items-center space-x-4">
+      <label class="flex items-center space-x-2">
+        <input type="radio" value="now" [ngModel]="scheduleOption()" (ngModelChange)="scheduleOption.set($event)" (change)="scheduleTouched.set(true)"
+               class="h-4 w-4 text-emerald-600 border-gray-300 rounded" />
+        <span>Send Now</span>
+      </label>
+      <label class="flex items-center space-x-2">
+        <input type="radio" value="later" [ngModel]="scheduleOption()" (ngModelChange)="scheduleOption.set($event)" (change)="scheduleTouched.set(true)"
+               class="h-4 w-4 text-emerald-600 border-gray-300 rounded" />
+        <span>Schedule for Later</span>
+      </label>
+    </div>
+    <div *ngIf="scheduleOption() === 'later'" class="mt-2">
+      <input type="datetime-local" [ngModel]="scheduledDate()" (ngModelChange)="scheduledDate.set($event)" class="w-full rounded-2xl border border-slate-200 bg-slate-50 py-2 px-3 text-sm" />
+    </div>
+    <p *ngIf="scheduleTouched() && scheduleError()" class="text-sm text-rose-600">{{scheduleError()}}</p>
+  </ng-container>
+
+  <!-- Footer Buttons -->
+  <div class="flex justify-end gap-2 border-t border-slate-100 pt-4">
+    <button *ngIf="currentStep() > 1" type="button" (click)="prevStep()"
+            class="rounded-2xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-50">
+      Back
+    </button>
+    <button *ngIf="currentStep() < TOTAL_STEPS" type="button" (click)="nextStep()"
+            [disabled]="!canGoNext"
+            class="rounded-2xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition disabled:opacity-50 disabled:cursor-not-allowed hover:bg-emerald-700">
+      Next
+    </button>
+    <button *ngIf="currentStep() === TOTAL_STEPS" type="button" (click)="createCampaign()"
+            [disabled]="!canGoNext"
+            class="rounded-2xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition disabled:opacity-50 disabled:cursor-not-allowed hover:bg-emerald-700">
+      Create Campaign
+    </button>
+  </div>
 </div>
+    
+      </div>
+
+        
+
+
+
+  
