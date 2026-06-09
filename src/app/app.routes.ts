@@ -25,6 +25,7 @@ export const routes: Routes = [
       { path: 'contacts', component: Contacts },
       { path: 'templates', component: Templates },
       { path: 'campaigns', component: Campaigns },
+      { path: 'conversations', loadComponent: () => import('./features/conversations/conversations').then(m => m.Conversations) },
       { path: 'settings', component: Settings },
     ],
   },

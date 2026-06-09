@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 
@@ -11,6 +11,8 @@ interface TemplateItem {
   category: string;
   language: string;
   body: string;
+  headerType?: 'none' | 'image' | 'video';
+  headerFileUrl?: string;
 }
 
 @Component({
@@ -26,17 +28,32 @@ export class Templates {
   // Model bound to the create form
   newTemplate: Partial<TemplateItem> & { 
     variableCounter?: number;
-    headerType?: 'none' | 'image' | 'video';
-    headerFileUrl?: string;
   } = {
     name: '',
     category: 'Marketing',
     language: 'English',
     body: '',
     variableCounter: 0,
-    headerType: 'none',
-    headerFileUrl: '',
   };
+  
+  // Header Media Signals
+  headerType = signal<'none' | 'image' | 'video'>('none');
+  headerFileUrl = signal<string>('');
+
+  onHeaderTypeChange(event: Event) {
+    const select = event.target as HTMLSelectElement;
+    this.headerType.set(select.value as 'none' | 'image' | 'video');
+    this.headerFileUrl.set('');
+  }
+
+  onFileSelected(event: Event) {
+    const file = (event.target as HTMLInputElement).files?.[0];
+    if (file) {
+      const url = URL.createObjectURL(file);
+      this.headerFileUrl.set(url);
+    }
+  }
+
   selectedStatus: 'all' | TemplateStatus = 'all';
 
   // Mock data only
@@ -118,6 +135,8 @@ export class Templates {
           category: this.newTemplate.category || 'Marketing',
           language: this.newTemplate.language || 'English',
           body,
+          headerType: this.headerType(),
+          headerFileUrl: this.headerFileUrl(),
         };
         // Trigger change detection
         this.templates = [...this.templates];
@@ -131,6 +150,8 @@ export class Templates {
         category: this.newTemplate.category || 'Marketing',
         language: this.newTemplate.language || 'English',
         body,
+        headerType: this.headerType(),
+        headerFileUrl: this.headerFileUrl(),
       };
       this.templates = [newItem, ...this.templates];
       // show immediately in the grid
@@ -143,6 +164,8 @@ export class Templates {
     this.showCreateModal = false;
     this.editingTemplateId = null;
     this.newTemplate = { name: '', category: 'Marketing', language: 'English', body: '', variableCounter: 0 };
+    this.headerType.set('none');
+    this.headerFileUrl.set('');
   }
 
   editTemplate(template: TemplateItem) {
@@ -154,6 +177,8 @@ export class Templates {
       body: template.body,
       variableCounter: 0,
     };
+    this.headerType.set(template.headerType || 'none');
+    this.headerFileUrl.set(template.headerFileUrl || '');
     this.showCreateModal = true;
   }
 
