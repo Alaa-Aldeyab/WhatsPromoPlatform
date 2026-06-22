@@ -1,12 +1,22 @@
-import { Component } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { ContactsService, Contact as ApiContact } from './contacts.service';
 
-interface Contact {
+/**
+ * Local Contact interface extends the API Contact, adding optional fields used in the UI.
+ */
+export interface Contact extends ApiContact {
+  // UI may still reference tags and created_at; they are optional in the API response.
+  tags?: string[];
+  created_at?: string;
+  subscribedOn?: string;
+}
+export interface ImportPreviewRow {
   name: string;
   phone: string;
   status: 'Subscribed' | 'Unsubscribed';
-  tags: string[];
-  subscribedOn: string;
+  tags?: string[];
+  subscribedOn?: string;
 }
 
 @Component({
@@ -16,78 +26,27 @@ interface Contact {
   templateUrl: './contacts.html',
   styleUrl: './contacts.css',
 })
-export class Contacts {
-  protected readonly contacts: Contact[] = [
-    {
-      name: 'Amina Ahmad',
-      phone: '+962 7 1234 5678',
-      status: 'Subscribed',
-      tags: ['VIP', 'Retail'],
-      subscribedOn: '2026-05-10',
-    },
-    {
-      name: 'Fadi Omar',
-      phone: '+962 7 8765 4321',
-      status: 'Unsubscribed',
-      tags: ['Wholesale'],
-      subscribedOn: '2026-04-27',
-    },
-    {
-      name: 'Lina Haddad',
-      phone: '+962 7 1010 2020',
-      status: 'Subscribed',
-      tags: ['Marketing', 'Priority'],
-      subscribedOn: '2026-06-01',
-    },
-    {
-      name: 'Omar Nasser',
-      phone: '+962 7 2121 3232',
-      status: 'Subscribed',
-      tags: ['Support'],
-      subscribedOn: '2026-05-18',
-    },
-    {
-      name: 'Rania Ahmad',
-      phone: '+962 7 3131 4141',
-      status: 'Unsubscribed',
-      tags: ['Inactive'],
-      subscribedOn: '2026-04-12',
-    },
-    {
-      name: 'Khaled Youssef',
-      phone: '+962 7 5151 6262',
-      status: 'Subscribed',
-      tags: ['Agency'],
-      subscribedOn: '2026-05-25',
-    },
-    {
-      name: 'Dana Mansour',
-      phone: '+962 7 7171 8282',
-      status: 'Subscribed',
-      tags: ['Newsletter'],
-      subscribedOn: '2026-06-03',
-    },
-    {
-      name: 'Bilal Faris',
-      phone: '+962 7 9191 0303',
-      status: 'Unsubscribed',
-      tags: ['Dormant'],
-      subscribedOn: '2026-03-30',
-    },
-  ];
+export class Contacts implements OnInit {
+  /** Service injected via Angular's inject() for convenience */
+  private contactsService = inject(ContactsService);
 
+  /** List of contacts loaded from the backend */
+  protected contacts: Contact[] = [];
+
+  /** UI state flags */
   protected isModalOpen = false;
   protected isImportModalOpen = false;
   protected isEditTagsModalOpen = false;
+  protected importRows: ImportPreviewRow[] = [];
   protected importStep = 1;
   protected importFileName = '';
   protected importStats = { imported: 0, skipped: 0 };
-  protected importRows: Contact[] = [];
   protected importError = '';
   protected selectedContacts = new Set<Contact>();
   protected bulkTagText = '';
   protected bulkTagError = '';
 
+  /** Form model for creating a contact */
   protected contactForm = {
     fullName: '',
     phone: '',
@@ -99,132 +58,154 @@ export class Contacts {
     phone: '',
   };
 
-  protected openModal() {
+  /** File reference for CSV import */
+  public importFile: File | null = null;
+
+  /** Lifecycle hook – fetch contacts initially */
+  ngOnInit(): void {
+    this.loadContacts();
+  }
+
+  /** Load contacts from the backend */
+  private loadContacts(): void {
+    this.contactsService.getContacts().subscribe({
+      next: (resp) => {
+
+        if (resp.success) this.contacts = resp.data;
+      },
+      error: () => {
+        // In a real app we would show a toast; omitted for brevity.
+      },
+    });
+  }
+
+  protected openModal(): void {
     this.isModalOpen = true;
     this.resetForm();
   }
 
-  protected closeModal() {
+  protected closeModal(): void {
     this.isModalOpen = false;
     this.resetForm();
   }
 
-  protected saveContact() {
+  /** Create a new contact via the API */
+  protected saveContact(): void {
     this.clearErrors();
+    if (!this.contactForm.fullName.trim()) this.formErrors.fullName = 'Full Name is required.';
+    if (!this.contactForm.phone.trim()) this.formErrors.phone = 'Phone Number is required.';
+    if (this.formErrors.fullName || this.formErrors.phone) return;
 
-    if (!this.contactForm.fullName.trim()) {
-      this.formErrors.fullName = 'Full Name is required.';
-    }
-
-    if (!this.contactForm.phone.trim()) {
-      this.formErrors.phone = 'Phone Number is required.';
-    }
-
-    if (this.formErrors.fullName || this.formErrors.phone) {
-      return;
-    }
-
-    const newContact: Contact = {
+    const payload = {
       name: this.contactForm.fullName.trim(),
       phone: this.contactForm.phone.trim(),
-      status: 'Subscribed',
-      tags: this.contactForm.tags
-        .split(',')
-        .map((tag) => tag.trim())
-        .filter(Boolean),
-      subscribedOn: new Date().toISOString().slice(0, 10),
+      // backend does not require store_id; omit it.
+      status: 'Subscribed' as const,
     };
 
-    this.contacts.unshift(newContact);
-    this.closeModal();
+    this.contactsService.createContact(payload).subscribe({
+      next: (resp) => {
+        if (resp.success) {
+          this.contacts.unshift(resp.data);
+          this.closeModal();
+        } else {
+          this.formErrors.fullName = 'Failed to create contact';
+        }
+      },
+      error: () => (this.formErrors.fullName = 'Server error')
+    });
   }
 
-  protected toggleSelectAll(checked: boolean) {
+  protected toggleSelectAll(checked: boolean): void {
     this.selectedContacts.clear();
-
-    if (checked) {
-      this.contacts.forEach((contact) => this.selectedContacts.add(contact));
-    }
+    if (checked) this.contacts.forEach((c) => this.selectedContacts.add(c));
   }
 
-  protected toggleSelection(contact: Contact, checked: boolean) {
-    if (checked) {
-      this.selectedContacts.add(contact);
-      return;
-    }
-
-    this.selectedContacts.delete(contact);
+  protected toggleSelection(contact: Contact, checked: boolean): void {
+    if (checked) this.selectedContacts.add(contact); else this.selectedContacts.delete(contact);
   }
 
-  protected get selectedCount() {
+  protected get selectedCount(): number {
     return this.selectedContacts.size;
   }
 
-  protected get allSelected() {
-    return this.contacts.length > 0 && this.contacts.every((contact) => this.selectedContacts.has(contact));
+  protected get allSelected(): boolean {
+    return this.contacts.length > 0 && this.contacts.every((c) => this.selectedContacts.has(c));
   }
 
-  protected openEditTagsModal() {
+  /** Bulk‑tag UI handling */
+  protected openEditTagsModal(): void {
     this.bulkTagText = '';
     this.bulkTagError = '';
     this.isEditTagsModalOpen = true;
   }
 
-  protected closeEditTagsModal() {
+  protected closeEditTagsModal(): void {
     this.isEditTagsModalOpen = false;
     this.bulkTagText = '';
     this.bulkTagError = '';
   }
 
-  protected applyBulkTags() {
+  protected applyBulkTags(): void {
     this.bulkTagError = '';
-
     const tags = this.bulkTagText
       .split(',')
-      .map((tag) => tag.trim())
+      .map((t) => t.trim())
       .filter(Boolean);
-
     if (tags.length === 0) {
       this.bulkTagError = 'Enter at least one tag to apply.';
       return;
     }
-
-    this.contacts.forEach((contact) => {
-      if (this.selectedContacts.has(contact)) {
-        contact.tags = [...tags];
-      }
+    const ids = Array.from(this.selectedContacts).map((c) => c.id);
+    this.contactsService.bulkUpdateTags(ids, tags).subscribe({
+      next: (resp) => {
+        if (resp.success) {
+          // optimistic UI update
+          this.contacts.forEach((c: Contact) => {
+            if (ids.includes(c.id)) c.tags = [...tags];
+          });
+          this.closeEditTagsModal();
+        } else {
+          this.bulkTagError = 'Bulk tag update failed';
+        }
+      },
+      error: () => (this.bulkTagError = 'Server error')
     });
-
-    this.closeEditTagsModal();
   }
 
-  protected changeSelectedStatus(status: Contact['status']) {
-    this.contacts.forEach((contact) => {
-      if (this.selectedContacts.has(contact)) {
-        contact.status = status;
+  /** Bulk‑status UI handling */
+  protected changeSelectedStatus(status: Contact['status']): void {
+    const ids = Array.from(this.selectedContacts).map((c) => c.id);
+    this.contactsService.bulkUpdateStatus(ids, status).subscribe({
+      next: (resp) => {
+        if (resp.success) {
+          this.contacts.forEach((c: Contact) => {
+            if (ids.includes(c.id)) c.status = status;
+          });
+        }
+      },
+      error: () => {
+        // optional error handling
       }
     });
   }
 
-  protected openImportModal() {
+  /** Import modal handling */
+  protected openImportModal(): void {
     this.isImportModalOpen = true;
     this.importStep = 1;
     this.importFileName = '';
-    this.importRows = [];
-    this.importStats = { imported: 0, skipped: 0 };
     this.importError = '';
   }
 
-  protected closeImportModal() {
+  protected closeImportModal(): void {
     this.isImportModalOpen = false;
     this.importStep = 1;
     this.importFileName = '';
-    this.importRows = [];
-    this.importStats = { imported: 0, skipped: 0 };
     this.importError = '';
   }
 
-  protected downloadTemplate() {
+  protected downloadTemplate(): void {
     const csvContent = 'Name,Phone,Tags\n';
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement('a');
@@ -235,84 +216,89 @@ export class Contacts {
     document.body.removeChild(link);
   }
 
-  protected goToImportStep() {
+  protected goToImportStep(): void {
     this.importStep = 2;
   }
 
-  protected handleCsvUpload(event: Event) {
+  /** Store selected CSV file */
+  protected handleCsvUpload(event: Event): void {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     this.importError = '';
-    this.importRows = [];
-    this.importStats = { imported: 0, skipped: 0 };
     this.importFileName = file?.name ?? '';
 
     if (!file) {
+      this.importFile = null;
       return;
     }
-
+    this.importFile = file;
+    // Read file content for preview and enable import button
     const reader = new FileReader();
-    reader.onload = () => {
-      const text = reader.result as string;
+    reader.onload = (e) => {
+      const text = e.target?.result as string;
       this.parseCsv(text);
-    };
-    reader.onerror = () => {
-      this.importError = 'Unable to read the selected file.';
     };
     reader.readAsText(file);
   }
 
-  protected parseCsv(csvText: string) {
+  /** Parse CSV client‑side only for preview – kept unchanged */
+  protected parseCsv(csvText: string): void {
     const lines = csvText
       .split(/\r?\n/)
-      .map((line) => line.trim())
-      .filter((line) => line.length > 0);
+      .map(line => line.trim())
+      .filter(line => line.length > 0);
 
     if (lines.length === 0) {
       this.importError = 'CSV file is empty.';
       return;
     }
 
+    // Parse header line (case‑insensitive, trimmed)
     const headerLine = lines.shift()!;
-    const headers = headerLine
-      .split(',')
-      .map((header) => header.trim().toLowerCase());
+    const rawHeaders = headerLine.split(',').map(h => h.trim().toLowerCase());
 
-    const nameIndex = headers.indexOf('name');
-    const phoneIndex = headers.indexOf('phone');
-    const tagsIndex = headers.indexOf('tags');
+    const nameIdx = rawHeaders.findIndex(h => h === 'name');
+    const phoneIdx = rawHeaders.findIndex(h => h === 'phone');
+    const tagsIdx = rawHeaders.findIndex(h => h === 'tags');
+    const statusIdx = rawHeaders.findIndex(h => h === 'status');
+    // email column is ignored for import preview
 
-    if (nameIndex === -1 || phoneIndex === -1 || tagsIndex === -1) {
-      this.importError = 'CSV template headers must include Name, Phone, Tags.';
+    if (nameIdx === -1 || phoneIdx === -1) {
+      this.importError = 'CSV must include at least Name and Phone columns.';
       return;
     }
 
     let imported = 0;
     let skipped = 0;
-    const rows: Contact[] = [];
+    const rows: ImportPreviewRow[] = [];
 
     for (const line of lines) {
       const values = this.parseCsvLine(line);
-      const name = values[nameIndex]?.trim() ?? '';
-      const phone = values[phoneIndex]?.trim() ?? '';
-      const tagsValue = values[tagsIndex] ?? '';
+      const name = values[nameIdx]?.trim() ?? '';
+      const phone = values[phoneIdx]?.trim() ?? '';
+      const tagsVal = tagsIdx !== -1 ? values[tagsIdx] ?? '' : '';
+      const statusVal = statusIdx !== -1 ? (values[statusIdx]?.trim() as string) : 'Subscribed';
 
       if (!name || !phone) {
-        skipped += 1;
+        skipped++;
         continue;
       }
 
-      rows.push({
+      const row: ImportPreviewRow = {
         name,
         phone,
-        status: 'Subscribed',
-        tags: tagsValue
+        status: (statusVal || 'Subscribed') as any,
+      };
+
+      if (tagsIdx !== -1 && tagsVal) {
+        row.tags = tagsVal
           .split(',')
-          .map((tag) => tag.trim())
-          .filter(Boolean),
-        subscribedOn: new Date().toISOString().slice(0, 10),
-      });
-      imported += 1;
+          .map(t => t.trim())
+          .filter(Boolean);
+      }
+
+      rows.push(row);
+      imported++;
     }
 
     this.importRows = rows;
@@ -321,37 +307,45 @@ export class Contacts {
 
   protected parseCsvLine(line: string): string[] {
     const values: string[] = [];
-    let current = '';
-    let insideQuotes = false;
-
-    for (let i = 0; i < line.length; i += 1) {
-      const char = line[i];
-
-      if (char === '"') {
-        insideQuotes = !insideQuotes;
+    let cur = '';
+    let inside = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') {
+        inside = !inside;
         continue;
       }
-
-      if (char === ',' && !insideQuotes) {
-        values.push(current);
-        current = '';
+      if (ch === ',' && !inside) {
+        values.push(cur);
+        cur = '';
         continue;
       }
-
-      current += char;
+      cur += ch;
     }
-
-    values.push(current);
+    values.push(cur);
     return values;
   }
 
-  protected importContacts() {
-    if (this.importRows.length === 0) {
+  /** Upload CSV to backend */
+  protected importContacts(): void {
+    if (!this.importFile) {
+      this.importError = 'No file selected';
+
       return;
     }
-
-    this.contacts.unshift(...this.importRows);
-    this.closeImportModal();
+    console.log('importContacts called, file:', this.importFile?.name);
+    this.contactsService.importContacts(this.importFile as File).subscribe({
+      next: (resp) => {
+        console.log('Import response:', resp);
+        if (resp.success) {
+          this.loadContacts();
+          this.closeImportModal();
+        } else {
+          this.importError = 'Import failed';
+        }
+      },
+      error: () => (this.importError = 'Server error')
+    });
   }
 
   protected resetForm() {

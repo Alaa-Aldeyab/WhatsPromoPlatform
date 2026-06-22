@@ -1,8 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NgIf } from '@angular/common';
-
-@Component({
+  @Component({
   selector: 'app-signup',
   standalone: true,
   imports: [FormsModule, NgIf],

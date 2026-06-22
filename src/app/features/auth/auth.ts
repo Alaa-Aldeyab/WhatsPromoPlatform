@@ -1,26 +1,50 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, signal, inject } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
+
 
 @Injectable({
   providedIn: 'root',
 })
 export class Auth {
+  /** Signal representing authentication state */
   isAuthenticated = signal(false);
 
-  async login(email: string, password: string):Promise<boolean> {
-    // Simulate network delay
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+  /** HttpClient injected for making API calls */
+  private http = inject(HttpClient);
 
-    // Mock API authentication validation
-    if (email === 'admin' && password === '1234') {
-      this.isAuthenticated.set(true);
-      return true;
+  /** Backend login endpoint */
+  private readonly loginUrl = 'http://localhost:5000/api/users/login';
+
+  /**
+   * Perform login against the backend.
+   * Stores the returned JWT token under the localStorage key "token".
+   * Returns a Promise<boolean> indicating success.
+   */
+  async login(email: string, password: string): Promise<boolean> {
+    try {
+      const response: any = await firstValueFrom(
+        this.http.post(this.loginUrl, { email, password })
+      );
+      if (response && response.success && response.token) {
+        // Save JWT token
+        localStorage.setItem('token', response.token);
+        console.log('Token stored:', response.token);
+        this.isAuthenticated.set(true);
+        return true;
+      }
+      this.isAuthenticated.set(false);
+      return false;
+    } catch (err) {
+      // On error (e.g., 401), ensure unauthenticated state
+      this.isAuthenticated.set(false);
+      return false;
     }
-    
-    this.isAuthenticated.set(false);
-    return false;
   }
 
+  /** Clear authentication state and token */
   logout() {
+    localStorage.removeItem('token');
     this.isAuthenticated.set(false);
   }
 }

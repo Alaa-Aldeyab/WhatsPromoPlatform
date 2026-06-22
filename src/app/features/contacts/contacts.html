@@ -262,7 +262,7 @@
         <button
           type="button"
           class="rounded-2xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700"
-          [disabled]="importRows.length === 0"
+          [disabled]="!importFile"
           (click)="importContacts()"
         >
           Import Contacts
