@@ -207,12 +207,12 @@
       Back
     </button>
     <button *ngIf="currentStep() < TOTAL_STEPS" type="button" (click)="nextStep()"
-            [disabled]="!canGoNext"
+            [disabled]="!canGoNext()"
             class="rounded-2xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition disabled:opacity-50 disabled:cursor-not-allowed hover:bg-emerald-700">
       Next
     </button>
     <button *ngIf="currentStep() === TOTAL_STEPS" type="button" (click)="createCampaign()"
-            [disabled]="!canGoNext"
+            [disabled]="!canGoNext()"
             class="rounded-2xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition disabled:opacity-50 disabled:cursor-not-allowed hover:bg-emerald-700">
       Create Campaign
     </button>

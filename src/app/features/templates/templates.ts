@@ -1,6 +1,7 @@
-import { Component, signal } from '@angular/core';
+import { Component, signal, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { TemplatesService } from './templates.service';
 
 type TemplateStatus = 'approved' | 'pending' | 'rejected';
 
@@ -21,8 +22,12 @@ interface TemplateItem {
   templateUrl: './templates.html',
   styleUrl: './templates.css',
 })
-export class Templates {
+export class Templates implements OnInit {
   showCreateModal = false;
+  constructor(private templatesService: TemplatesService) {}
+  ngOnInit(): void {
+    this.refreshTemplates();
+  }
   editingTemplateId: string | null = null;
 
   // Model bound to the create form
@@ -56,43 +61,7 @@ export class Templates {
 
   selectedStatus: 'all' | TemplateStatus = 'all';
 
-  // Mock data only
-  templates: TemplateItem[] = [
-    {
-      id: 't1',
-      name: 'Welcome Offer — New Customers',
-      status: 'approved',
-      category: 'Customer Welcome',
-      language: 'English',
-      body:
-        'Hi [Name]! Welcome to our service. As a thank you, use code WELCOME10 to get 10% off your first purchase. Reply HELP for support.',
-    },
-    {
-      id: 't2',
-      name: 'Weekend Flash Sale',
-      status: 'pending',
-      category: 'Marketing Campaign',
-      language: 'English',
-      body:
-        'Hey [Name], our weekend flash sale is live — save up to 30% on selected items. Tap the link to claim your offer before it ends.',
-    },
-    {
-      id: 't3',
-      name: 'Payment Reminder',
-      status: 'rejected',
-      category: 'Billing Alerts',
-      language: 'English',
-      body: 'Hello [Name], we noticed an outstanding payment on your account. Please update your payment details to avoid service interruption.',
-    },
-    {
-      id: 't4',
-      name: 'Abandoned Cart Reminder',
-      status: 'approved',
-      category: 'Sales Recovery',
-      language: 'English',
-      body: 'Hi [Name], you left items in your cart. Complete your purchase now and enjoy an extra 5% with code CART5.',
-    },
-  ];
+  templates: TemplateItem[] = [];
 
   statuses: Array<{ key: 'all' | TemplateStatus; label: string }> = [
     { key: 'all', label: 'All' },
@@ -114,6 +83,12 @@ export class Templates {
     return this.templates.filter((t) => t.status === status).length;
   }
 
+  private refreshTemplates() {
+    this.templatesService.getTemplates().subscribe(resp => {
+      this.templates = resp.data;
+    });
+  }
+
   get filteredTemplates() {
     if (this.selectedStatus === 'all') return this.templates;
     return this.templates.filter((t) => t.status === this.selectedStatus);
@@ -125,39 +100,26 @@ export class Templates {
     const body = (this.newTemplate.body || '').toString().trim();
     if (!name || !body) return;
 
+    const payload = {
+      name,
+      category: this.newTemplate.category || 'Marketing',
+      language: this.newTemplate.language || 'English',
+      body,
+      headerType: this.headerType(),
+      headerFileUrl: this.headerFileUrl(),
+    };
+
     if (this.editingTemplateId) {
-      // Update existing template
-      const templateIndex = this.templates.findIndex(t => t.id === this.editingTemplateId);
-      if (templateIndex !== -1) {
-        this.templates[templateIndex] = {
-          ...this.templates[templateIndex],
-          name,
-          category: this.newTemplate.category || 'Marketing',
-          language: this.newTemplate.language || 'English',
-          body,
-          headerType: this.headerType(),
-          headerFileUrl: this.headerFileUrl(),
-        };
-        // Trigger change detection
-        this.templates = [...this.templates];
-      }
+      this.templatesService.updateTemplate(this.editingTemplateId, payload).subscribe(() => {
+        this.refreshTemplates();
+        this.cancelCreate();
+      });
     } else {
-      // Create new template
-      const newItem: TemplateItem = {
-        id: 't' + Date.now(),
-        name,
-        status: 'pending',
-        category: this.newTemplate.category || 'Marketing',
-        language: this.newTemplate.language || 'English',
-        body,
-        headerType: this.headerType(),
-        headerFileUrl: this.headerFileUrl(),
-      };
-      this.templates = [newItem, ...this.templates];
-      // show immediately in the grid
-      this.selectedStatus = 'all';
+      this.templatesService.createTemplate(payload).subscribe(() => {
+        this.refreshTemplates();
+        this.cancelCreate();
+      });
     }
-    this.cancelCreate();
   }
 
   cancelCreate() {
@@ -183,7 +145,7 @@ export class Templates {
   }
 
   deleteTemplate(id: string) {
-    this.templates = this.templates.filter(t => t.id !== id);
+    this.templatesService.deleteTemplate(id).subscribe(() => this.refreshTemplates());
   }
 
   insertVariable(textareaElement: HTMLTextAreaElement) {

@@ -1,6 +1,7 @@
-import { Component, signal } from '@angular/core';
+import { Component, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { SettingsService } from './settings.service';
 
 /**
  * Settings page – layout with tab navigation.
@@ -22,10 +23,33 @@ export class Settings {
     this.activeTab.set(tab);
   }
 
+  // Inject SettingsService
+  private settingsService = inject(SettingsService);
+
+  ngOnInit(): void {
+    this.settingsService.getStoreSettings().subscribe({
+      next: (resp) => {
+        this.storeName.set(resp.store_name ?? '');
+        this.websiteUrl.set(resp.website ?? '');
+        this.industry.set(resp.industry ?? '');
+      },
+    });
+      this.settingsService.getWhatsAppAccount().subscribe({
+        next: (resp) => {
+          this.displayName.set(resp.display_name ?? '');
+          this.verifiedPhone.set(resp.verified_phone_number ?? '');
+          this.profilePhoto.set(resp.profile_photo ?? null);
+          this.wabaId.set(resp.waba_id ?? '');
+          this.qualityRating.set(resp.quality_rating ?? '');
+          this.messagingLimit.set(resp.messaging_limit ?? '');
+        },
+      });
+  }
+
   // Store Settings mock state
-  protected storeName = signal<string>('Acme Corp');
-  protected websiteUrl = signal<string>('https://www.acme.com');
-  protected industry = signal<string>('Retail');
+  protected storeName = signal<string>('');
+  protected websiteUrl = signal<string>('');
+  protected industry = signal<string>('');
   readonly industryOptions = [
     'Retail',
     'E-commerce',
@@ -42,30 +66,57 @@ export class Settings {
 
   /** Show success message after save. */
   protected saveStoreSettings(): void {
-    this.successMessage.set('Store settings saved successfully!');
-    // Clear the message after a short delay (e.g., 3 seconds)
-    setTimeout(() => this.successMessage.set(null), 3000);
+    const payload = {
+      store_name: this.storeName(),
+      website: this.websiteUrl(),
+      industry: this.industry(),
+    };
+    this.settingsService.updateStoreSettings(payload).subscribe({
+      next: () => {
+        this.successMessage.set('Store settings saved successfully!');
+        setTimeout(() => this.successMessage.set(null), 3000);
+      },
+      error: () => {
+        this.successMessage.set('Failed to save store settings');
+        setTimeout(() => this.successMessage.set(null), 3000);
+      },
+    });
   }
   // WhatsApp connection state
   protected isConnecting = signal<boolean>(false);
+  // WhatsApp account details signals
+  protected wabaId = signal<string>('');
+  protected qualityRating = signal<string>('');
+  protected messagingLimit = signal<string>('');
   protected whatsappConnected = signal<boolean>(false);
 
   // Connected account data signals
-  protected displayName = signal<string>('John Doe');
+  protected displayName = signal<string>('');
   protected verifiedPhone = signal<string>('');
   protected profilePhoto = signal<string | null>(null);
 
   // Read‑only mock data
-  readonly wabaId = '1029384756';
-  readonly qualityRating = 'High';
-  readonly messagingLimit = '100000/day';
+  
 
   protected connectWhatsApp(): void {
+    const payload = {
+      display_name: this.displayName(),
+      phone_number: this.verifiedPhone(),
+      profile_photo: this.profilePhoto(),
+      waba_id: '',
+      quality_rating: '',
+      messaging_limit: '',
+    };
+    this.settingsService.connectWhatsApp(payload).subscribe({
+      next: () => {
+        this.whatsappConnected.set(true);
+        this.isConnecting.set(false);
+      },
+      error: () => {
+        this.isConnecting.set(false);
+      },
+    });
     this.isConnecting.set(true);
-    setTimeout(() => {
-      this.isConnecting.set(false);
-      this.whatsappConnected.set(true);
-    }, 2000);
   }
   // Disconnect modal state
   protected disconnectModalOpen = signal<boolean>(false);

@@ -1,11 +1,13 @@
-import { Component, signal, computed } from '@angular/core';
+import { Component, signal, computed, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { ConversationsService, BackendConversation, BackendMessage } from './conversations.service';
 
 export interface Message {
   id: string;
   text: string;
   timestamp: string;
+  rawDate: string;
   direction: 'incoming' | 'outgoing';
 }
 
@@ -25,53 +27,79 @@ export interface Conversation {
   templateUrl: './conversations.html',
   styleUrl: './conversations.css',
 })
-export class Conversations {
+export class Conversations implements OnInit {
   protected searchQuery = signal('');
-  
-  protected mockConversations = signal<Conversation[]>([
-    {
-      id: '1',
-      contactName: 'Sarah Jenkins',
-      avatarUrl: 'https://api.dicebear.com/7.x/initials/svg?seed=SJ&backgroundColor=10b981',
-      lastMessage: 'Thanks for the quick update!',
-      lastMessageTime: '10:42 AM',
-      messages: [
-        { id: 'm1', text: 'Hi Sarah, your recent order #8921 has been shipped.', timestamp: '09:00 AM', direction: 'outgoing' },
-        { id: 'm2', text: 'Great, do you have a tracking number?', timestamp: '09:15 AM', direction: 'incoming' },
-        { id: 'm3', text: 'Yes, it is FEDEX-123456789. You can track it on their website.', timestamp: '10:30 AM', direction: 'outgoing' },
-        { id: 'm4', text: 'Thanks for the quick update!', timestamp: '10:42 AM', direction: 'incoming' }
-      ]
-    },
-    {
-      id: '2',
-      contactName: 'TechCorp Solutions',
-      avatarUrl: 'https://api.dicebear.com/7.x/initials/svg?seed=TS&backgroundColor=f43f5e',
-      lastMessage: 'We will review the proposal and get back to you.',
-      lastMessageTime: 'Yesterday',
-      messages: [
-        { id: 'm1', text: 'Hello team, just following up on the Q3 marketing proposal.', timestamp: '10:00 AM', direction: 'outgoing' },
-        { id: 'm2', text: 'We will review the proposal and get back to you.', timestamp: '11:20 AM', direction: 'incoming' }
-      ]
-    },
-    {
-      id: '3',
-      contactName: 'Michael Chen',
-      avatarUrl: 'https://api.dicebear.com/7.x/initials/svg?seed=MC&backgroundColor=0ea5e9',
-      lastMessage: 'Is the new feature available in the basic plan?',
-      lastMessageTime: 'Tuesday',
-      messages: [
-        { id: 'm1', text: 'Our new AI integrations are now live! Check out the dashboard to see them in action.', timestamp: 'Monday', direction: 'outgoing' },
-        { id: 'm2', text: 'Is the new feature available in the basic plan?', timestamp: 'Tuesday', direction: 'incoming' }
-      ]
-    }
-  ]);
+  protected allConversations = signal<Conversation[]>([]);
+  protected selectedConversationId = signal<string | null>(null);
+  protected newMessageText = signal('');
 
-  protected selectedConversationId = signal<string | null>('1');
+  constructor(private conversationsService: ConversationsService) {}
+
+  ngOnInit() {
+    this.loadConversations();
+  }
+
+  protected loadConversations() {
+    this.conversationsService.getConversations({ search: this.searchQuery() }).subscribe(resp => {
+      // Retain existing messages for already loaded conversations to prevent flickering
+      const current = this.allConversations();
+      const mapped = resp.data.map(bc => {
+        const existing = current.find(c => c.id === String(bc.id));
+        return this.mapBackendConversation(bc, existing);
+      });
+      this.allConversations.set(mapped);
+      
+      const id = this.selectedConversationId();
+      if (id) {
+         this.loadMessages(Number(id));
+      } else if (mapped.length > 0) {
+         this.selectConversation(mapped[0].id);
+      }
+    });
+  }
+
+  protected loadMessages(conversationId: number) {
+    this.conversationsService.getMessages(conversationId).subscribe(resp => {
+      const convs = this.allConversations();
+      const idx = convs.findIndex(c => c.id === String(conversationId));
+      if (idx !== -1) {
+        const updated = [...convs];
+        updated[idx] = { ...updated[idx], messages: resp.data.map(m => this.mapBackendMessage(m)) };
+        if (resp.data.length > 0) {
+           const lastMsg = resp.data[resp.data.length - 1];
+           updated[idx].lastMessage = lastMsg.content;
+           updated[idx].lastMessageTime = new Date(lastMsg.sent_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+        }
+        this.allConversations.set(updated);
+      }
+    });
+  }
+
+  private mapBackendConversation(bc: BackendConversation, existing?: Conversation): Conversation {
+    return {
+      id: String(bc.id),
+      contactName: bc.contact_name,
+      avatarUrl: `https://api.dicebear.com/7.x/initials/svg?seed=${bc.contact_name}&backgroundColor=10b981`,
+      lastMessage: existing ? existing.lastMessage : '...', 
+      lastMessageTime: existing ? existing.lastMessageTime : new Date(bc.last_message_at || bc.created_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
+      messages: existing ? existing.messages : []
+    };
+  }
+
+  private mapBackendMessage(bm: BackendMessage): Message {
+    return {
+      id: String(bm.id),
+      text: bm.content,
+      timestamp: new Date(bm.sent_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}),
+      rawDate: bm.sent_at,
+      direction: bm.direction
+    };
+  }
 
   protected filteredConversations = computed(() => {
     const q = this.searchQuery().toLowerCase().trim();
-    if (!q) return this.mockConversations();
-    return this.mockConversations().filter((c) =>
+    if (!q) return this.allConversations();
+    return this.allConversations().filter((c) =>
       c.contactName.toLowerCase().includes(q) ||
       c.lastMessage.toLowerCase().includes(q)
     );
@@ -80,14 +108,43 @@ export class Conversations {
   protected selectedConversation = computed(() => {
     const id = this.selectedConversationId();
     if (!id) return null;
-    return this.mockConversations().find(c => c.id === id) || null;
+    return this.allConversations().find(c => c.id === id) || null;
+  });
+
+  protected canReply = computed(() => {
+    const conv = this.selectedConversation();
+    if (!conv || !conv.messages || conv.messages.length === 0) return false;
+    const incoming = [...conv.messages].reverse().find(m => m.direction === 'incoming');
+    if (!incoming) return false;
+    const diff = new Date().getTime() - new Date(incoming.rawDate).getTime();
+    return diff <= 24 * 60 * 60 * 1000;
   });
 
   protected selectConversation(id: string) {
     this.selectedConversationId.set(id);
+    this.loadMessages(Number(id));
   }
 
   protected onSearch(value: string) {
     this.searchQuery.set(value);
+    this.loadConversations();
+  }
+
+  protected sendMessage() {
+    const id = this.selectedConversationId();
+    const text = this.newMessageText().trim();
+    if (!id || !text || !this.canReply()) return;
+    
+    this.conversationsService.createOutgoingMessage(Number(id), text).subscribe({
+      next: () => {
+        this.newMessageText.set('');
+        this.loadMessages(Number(id));
+        this.loadConversations(); // Update side list latest message
+      },
+      error: (err) => {
+        console.error('Failed to send message:', err);
+      }
+    });
   }
 }
+

@@ -68,7 +68,7 @@
       </div>
 
       <!-- Compliance Banner -->
-      <div class="bg-amber-50 border-b border-amber-200 p-3 text-center text-sm text-amber-800 shadow-sm z-10">
+      <div *ngIf="!canReply()" class="bg-amber-50 border-b border-amber-200 p-3 text-center text-sm text-amber-800 shadow-sm z-10">
         <div class="flex items-center justify-center gap-2">
           <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
           <span><strong>Meta Policy:</strong> You cannot reply because it has been over 24 hours since the last customer message. Please use a Template message to re-engage.</span>
@@ -91,23 +91,30 @@
         </div>
       </div>
 
-      <!-- Input Area (Disabled) -->
+      <!-- Input Area -->
       <div class="p-4 bg-slate-100 border-t border-slate-200 flex items-center gap-3">
-        <button disabled class="text-slate-400 cursor-not-allowed">
+        <button [disabled]="!canReply()" [class.cursor-not-allowed]="!canReply()" [class.text-slate-400]="!canReply()" [class.text-slate-600]="canReply()" [class.hover:text-emerald-600]="canReply()" class="transition-colors">
           <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
         </button>
-        <button disabled class="text-slate-400 cursor-not-allowed">
+        <button [disabled]="!canReply()" [class.cursor-not-allowed]="!canReply()" [class.text-slate-400]="!canReply()" [class.text-slate-600]="canReply()" [class.hover:text-emerald-600]="canReply()" class="transition-colors">
           <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" /></svg>
         </button>
         <div class="flex-1">
           <input 
             type="text" 
-            disabled 
-            placeholder="Messaging is disabled due to the 24-hour window policy..." 
-            class="w-full px-4 py-2.5 bg-slate-200 border-none rounded-lg text-sm text-slate-500 cursor-not-allowed placeholder-slate-400 outline-none"
+            [disabled]="!canReply()"
+            [(ngModel)]="newMessageText"
+            (keyup.enter)="sendMessage()"
+            [placeholder]="!canReply() ? 'Messaging is disabled due to the 24-hour window policy...' : 'Type a message...'" 
+            [class.bg-slate-200]="!canReply()" [class.cursor-not-allowed]="!canReply()" [class.text-slate-500]="!canReply()" [class.placeholder-slate-400]="!canReply()"
+            [class.bg-white]="canReply()" [class.text-slate-800]="canReply()" [class.placeholder-slate-500]="canReply()"
+            class="w-full px-4 py-2.5 border-none rounded-lg text-sm outline-none transition-colors"
           >
         </div>
-        <button disabled class="p-2.5 bg-slate-300 text-slate-500 rounded-full cursor-not-allowed">
+        <button [disabled]="!canReply() || !newMessageText().trim()" (click)="sendMessage()" 
+            [class.bg-slate-300]="!canReply() || !newMessageText().trim()" [class.text-slate-500]="!canReply() || !newMessageText().trim()" [class.cursor-not-allowed]="!canReply() || !newMessageText().trim()"
+            [class.bg-emerald-500]="canReply() && newMessageText().trim()" [class.text-white]="canReply() && newMessageText().trim()" [class.hover:bg-emerald-600]="canReply() && newMessageText().trim()"
+            class="p-2.5 rounded-full transition-colors">
           <svg class="w-5 h-5 translate-x-px -translate-y-px" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" /></svg>
         </button>
       </div>

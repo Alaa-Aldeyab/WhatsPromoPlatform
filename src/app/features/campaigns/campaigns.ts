@@ -1,6 +1,9 @@
-import { Component, computed, signal } from '@angular/core';
+import { Component, computed, signal, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { CampaignsService } from './campaigns.service';
+import { TemplatesService, TemplateItem } from '../templates/templates.service';
+import { ContactsService, Contact } from '../contacts/contacts.service';
 
 export type CampaignStatus = 'Sent' | 'Scheduled' | 'Draft' | 'Failed';
 
@@ -19,143 +22,130 @@ export interface Campaign {
   templateUrl: './campaigns.html',
   styleUrl: './campaigns.css',
 })
-export class Campaigns {
+export class Campaigns implements OnInit {
+  constructor(
+    private campaignsService: CampaignsService,
+    private templatesService: TemplatesService,
+    private contactsService: ContactsService,
+  ) {}
+
   // ── Table ──────────────────────────────────────────────────────
   protected searchQuery = signal('');
+  protected allCampaigns: Campaign[] = [];
+  protected editingId: number | null = null;
 
-  protected readonly allCampaigns: Campaign[] = [
-    { id: 1, name: 'Eid Al-Adha Greetings',      status: 'Sent',      estimatedRecipients: 1240, date: '2026-06-03' },
-    { id: 2, name: 'Summer Sale Announcement',    status: 'Scheduled', estimatedRecipients:  870, date: '2026-06-15' },
-    { id: 3, name: 'New Subscriber Welcome',      status: 'Sent',      estimatedRecipients:  342, date: '2026-05-28' },
-    { id: 4, name: 'Product Launch — Pro Plan',   status: 'Draft',     estimatedRecipients:  500, date: '2026-06-20' },
-    { id: 5, name: 'Weekend Flash Offer',         status: 'Failed',    estimatedRecipients:  650, date: '2026-05-17' },
-    { id: 6, name: 'Monthly Newsletter — June',   status: 'Scheduled', estimatedRecipients: 1100, date: '2026-06-10' },
-    { id: 7, name: 'VIP Customer Exclusive Deal', status: 'Sent',      estimatedRecipients:  210, date: '2026-05-22' },
-    { id: 8, name: 'Re-engagement Campaign',      status: 'Draft',     estimatedRecipients:  430, date: '2026-06-25' },
-  ];
+  // Data sources
+  protected templates: TemplateItem[] = [];
+  protected contacts: Contact[] = [];
 
-  protected filteredCampaigns = computed(() => {
+  // Audiences derived from contacts (single "All Contacts" option)
+  protected audiences: { id: string; name: string; count: number }[] = [];
+
+  // Wizard signals
+  protected campaignName = signal('');
+  protected nameError = signal('');
+  protected nameTouched = signal(false);
+
+  protected templateId = signal<string | null>(null);
+  protected templateError = signal('');
+  protected templateTouched = signal(false);
+
+  protected mediaFile = signal<File | null>(null);
+  protected mediaPreviewUrl = signal('');
+
+  protected audienceId = signal<string | null>(null);
+  protected audienceError = signal('');
+  protected audienceTouched = signal(false);
+
+  protected scheduleOption = signal<'now' | 'later'>('now');
+  protected scheduledDate = signal('');
+  protected scheduleError = signal('');
+  protected scheduleTouched = signal(false);
+
+  protected readonly TOTAL_STEPS = 5;
+  protected isModalOpen = signal(false);
+  protected currentStep = signal(1);
+
+  // ── Computed helpers ────────────────────────────────────────
+  protected filteredCampaigns(): Campaign[] {
     const q = this.searchQuery().toLowerCase().trim();
     if (!q) return this.allCampaigns;
-    return this.allCampaigns.filter(
-      (c) =>
-        c.name.toLowerCase().includes(q) ||
-        c.status.toLowerCase().includes(q) ||
-        c.date.includes(q),
+    return this.allCampaigns.filter(c =>
+      c.name.toLowerCase().includes(q) ||
+      c.status.toLowerCase().includes(q) ||
+      c.date.includes(q)
     );
+  }
+
+  protected canGoNext = computed(() => {
+    switch (this.currentStep()) {
+      case 1: return !!this.campaignName().trim();
+      case 2: return !!this.templateId();
+      case 3: return true; // media optional
+      case 4: return !!this.audienceId();
+      case 5: return this.scheduleOption() === 'now' || !!this.scheduledDate();
+      default: return false;
+    }
   });
 
-  protected onSearch(value: string) {
+  // ── Lifecycle ───────────────────────────────────────────────
+  ngOnInit(): void {
+    this.loadCampaigns();
+    this.loadTemplates();
+    this.loadContacts();
+  }
+
+  // ── Data loading ─────────────────────────────────────────────
+  protected loadCampaigns(): void {
+    this.campaignsService.getCampaigns().subscribe(resp => {
+      this.allCampaigns = resp.data.map((c: any) => ({
+        id: c.id,
+        name: c.name,
+        status: c.status ? c.status.charAt(0).toUpperCase() + c.status.slice(1) : '',
+        estimatedRecipients: c.recipients_count,
+        date: c.scheduled_at || c.created_at
+      }));
+    });
+  }
+
+  protected loadTemplates(): void {
+    this.templatesService.getTemplates().subscribe(res => {
+      this.templates = res.data.map(t => ({
+        id: String(t.id),
+        name: t.name,
+        status: t.status,
+        category: t.category,
+        language: t.language,
+        body: t.body
+      }));
+      if (this.templates.length && !this.templateId()) {
+        this.templateId.set(this.templates[0].id);
+      }
+    });
+  }
+
+  protected loadContacts(): void {
+    this.contactsService.getContacts({ limit: 100 }).subscribe(res => {
+      this.contacts = res.data;
+      this.audiences = [{ id: 'all', name: 'All Contacts', count: this.contacts.length }];
+      if (this.contacts.length && !this.audienceId()) {
+        this.audienceId.set('all');
+      }
+    });
+  }
+
+  // ── Wizard navigation ───────────────────────────────────────
+  protected onSearch(value: string): void {
     this.searchQuery.set(value);
   }
 
-  protected statusChipClass(status: CampaignStatus): string {
-    const map: Record<CampaignStatus, string> = {
-      Sent:      'bg-emerald-100 text-emerald-700',
-      Scheduled: 'bg-sky-100 text-sky-700',
-      Draft:     'bg-slate-100 text-slate-600',
-      Failed:    'bg-rose-100 text-rose-700',
-    };
-    return map[status];
-  }
-
-  // ── Modal ──────────────────────────────────────────────────────
-  protected readonly TOTAL_STEPS = 5;
-  protected isModalOpen  = signal(false);
-  protected currentStep  = signal(1);
-
-  // Step 1 — Campaign Name
-  protected campaignName  = signal('');
-  protected nameError     = signal('');
-  protected nameTouched   = signal(false);
-
-  // Step 2 — Template Selection
-  protected templateId    = signal<string | null>(null);
-  protected templateError = signal('');
-  protected templateTouched = signal(false);
-  // Mock templates array
-  protected readonly templates = [
-    { id: 'tpl1', name: 'Basic Template', description: 'A simple text template.' },
-    { id: 'tpl2', name: 'Rich Media Template', description: 'Includes images and video.' },
-    { id: 'tpl3', name: 'Promotional Template', description: 'Designed for promotions.' },
-  ];
-
-  // Step 3 — Media Upload
-  protected mediaFile      = signal<File | null>(null);
-  protected mediaPreviewUrl = signal<string>('');
-
-  // Step 4 — Audience Selection
-  protected audienceId    = signal<string | null>(null);
-  protected audienceError = signal('');
-  protected audienceTouched = signal(false);
-  // Mock audience groups
-  protected readonly audiences = [
-    { id: 'aud1', name: 'All Subscribers', count: 5000 },
-    { id: 'aud2', name: 'Premium Users', count: 1200 },
-    { id: 'aud3', name: 'Recent Engagers', count: 800 },
-  ];
-
-  // Step 5 — Scheduling
-  protected scheduleOption = signal<'now' | 'later'>('now');
-  protected scheduledDate  = signal<string>('');
-  protected scheduleError  = signal('');
-  protected scheduleTouched = signal(false);
-
-  protected get canGoNext(): boolean {
-    switch (this.currentStep()) {
-      case 1:
-        return this.campaignName().trim().length > 0;
-      case 2:
-        return !!this.templateId();
-      case 3:
-        // Media step is optional, always allow next
-        return true;
-      case 4:
-        return !!this.audienceId();
-      case 5:
-        if (this.scheduleOption() === 'now') return true;
-        return !!this.scheduledDate();
-      default:
-        return false;
-    }
-  }
-
-  protected openModal() {
-    this.resetWizard();
-    this.isModalOpen.set(true);
-  }
-
-  protected closeModal() {
-    this.isModalOpen.set(false);
-  }
-
-  protected resetWizard() {
-    this.currentStep.set(1);
-    this.campaignName.set('');
-    this.nameError.set('');
-    this.nameTouched.set(false);
-    this.templateId.set(null);
-    this.templateError.set('');
-    this.templateTouched.set(false);
-    this.mediaFile.set(null);
-    this.mediaPreviewUrl.set('');
-    this.audienceId.set(null);
-    this.audienceError.set('');
-    this.audienceTouched.set(false);
-    this.scheduleOption.set('now');
-    this.scheduledDate.set('');
-    this.scheduleError.set('');
-    this.scheduleTouched.set(false);
-  }
-
-  protected onNameInput(value: string) {
+  protected onNameInput(value: string): void {
     this.campaignName.set(value);
     this.nameTouched.set(true);
     this.nameError.set(value.trim() ? '' : 'Campaign name is required.');
   }
 
-  protected nextStep() {
-    // Validate current step before advancing
+  protected nextStep(): void {
     switch (this.currentStep()) {
       case 1:
         if (!this.campaignName().trim()) {
@@ -190,46 +180,121 @@ export class Campaigns {
         this.scheduleError.set('');
         break;
     }
-    this.currentStep.update((s) => Math.min(s + 1, this.TOTAL_STEPS));
+    this.currentStep.update(s => Math.min(s + 1, this.TOTAL_STEPS));
   }
 
-  protected prevStep() {
-    this.currentStep.update((s) => Math.max(s - 1, 1));
+  protected prevStep(): void {
+    this.currentStep.update(s => Math.max(s - 1, 1));
   }
 
-  protected createCampaign() {
-    const newId = Math.max(...this.allCampaigns.map(c => c.id)) + 1;
-    const now = new Date();
-    const dateStr = this.scheduleOption() === 'later' && this.scheduledDate()
-      ? this.scheduledDate()
-      : now.toISOString().split('T')[0];
-    const status: CampaignStatus = this.scheduleOption() === 'now' ? 'Sent' : 'Scheduled';
-    const campaign: Campaign = {
-      id: newId,
-      name: this.campaignName(),
-      status,
-      estimatedRecipients: this.audienceId()
-        ? this.audiences.find(a => a.id === this.audienceId())?.count ?? 0
-        : 0,
-      date: dateStr,
-    };
-    this.allCampaigns.push(campaign);
-    this.closeModal();
-    // Simple success feedback
-    alert('Campaign created successfully!');
+  protected openModal(): void {
     this.resetWizard();
+    this.isModalOpen.set(true);
   }
-  protected onMediaSelected(event: Event) {
+
+  protected closeModal(): void {
+    this.isModalOpen.set(false);
+  }
+
+  protected resetWizard(): void {
+    this.currentStep.set(1);
+    this.campaignName.set('');
+    this.nameError.set('');
+    this.nameTouched.set(false);
+    this.templateId.set(null);
+    this.templateError.set('');
+    this.templateTouched.set(false);
+    this.mediaFile.set(null);
+    this.mediaPreviewUrl.set('');
+    this.audienceId.set(null);
+    this.audienceError.set('');
+    this.audienceTouched.set(false);
+    this.scheduleOption.set('now');
+    this.scheduledDate.set('');
+    this.scheduleError.set('');
+    this.scheduleTouched.set(false);
+  }
+
+  // ── Media handling ────────────────────────────────────────
+  protected onMediaSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
     if (input.files && input.files[0]) {
       const file = input.files[0];
       this.mediaFile.set(file);
       const reader = new FileReader();
-      reader.onload = () => {
-        this.mediaPreviewUrl.set(reader.result as string);
-      };
+      reader.onload = () => this.mediaPreviewUrl.set(reader.result as string);
       reader.readAsDataURL(file);
     }
   }
-}
 
+  // ── CRUD operations ───────────────────────────────────────
+  protected createCampaign(): void {
+    const now = new Date();
+    const dateStr = this.scheduleOption() === 'later' && this.scheduledDate()
+      ? this.scheduledDate()
+      : now.toISOString().split('T')[0];
+    const status: CampaignStatus = this.scheduleOption() === 'now' ? 'Sent' : 'Scheduled';
+    const payload = {
+      name: this.campaignName(),
+      status,
+      schedule_type: this.scheduleOption() === 'later' ? 'later' : 'immediate',
+      scheduled_at: dateStr,
+      template_id: this.templateId() as any,
+      contact_ids: this.contacts.map(c => c.id)
+    };
+    this.campaignsService.createCampaign(payload).subscribe(() => {
+      this.loadCampaigns();
+      this.closeModal();
+      this.resetWizard();
+    });
+  }
+
+  protected editCampaign(campaign: Campaign): void {
+    this.editingId = campaign.id;
+    this.campaignName.set(campaign.name);
+    const tmpl = this.templates.find(t => t.id === (campaign as any).template_id);
+    if (tmpl) this.templateId.set(tmpl.id);
+    this.audienceId.set('all');
+    this.scheduleOption.set(campaign.status === 'Sent' ? 'now' : 'later');
+    this.scheduledDate.set(campaign.date);
+    this.isModalOpen.set(true);
+  }
+
+  protected updateCampaign(): void {
+    if (this.editingId == null) return;
+    const status: CampaignStatus = this.scheduleOption() === 'now' ? 'Sent' : 'Scheduled';
+    const payload = {
+      name: this.campaignName(),
+      status,
+      schedule_type: this.scheduleOption() === 'later' ? 'later' : 'immediate',
+      scheduled_at: this.scheduledDate() || null,
+      template_id: this.templateId() as any,
+      contact_ids: this.contacts.map(c => c.id)
+    };
+    this.campaignsService.updateCampaign(this.editingId, payload).subscribe(() => {
+      this.loadCampaigns();
+      this.closeModal();
+      this.editingId = null;
+    });
+  }
+
+  protected deleteCampaign(id: number): void {
+    if (!confirm('Are you sure you want to delete this campaign?')) return;
+    this.campaignsService.deleteCampaign(id).subscribe(() => this.loadCampaigns());
+  }
+
+  protected onSubmit(): void {
+    if (this.editingId != null) this.updateCampaign(); else this.createCampaign();
+  }
+
+  // UI helper for status chip
+  protected statusChipClass(status: CampaignStatus): string {
+    const map: Record<CampaignStatus, string> = {
+      Sent: 'bg-emerald-100 text-emerald-700',
+      Scheduled: 'bg-sky-100 text-sky-700',
+      Draft: 'bg-slate-100 text-slate-600',
+      Failed: 'bg-rose-100 text-rose-700',
+    };
+    return map[status];
+  }
+}

@@ -1,4 +1,6 @@
-import { AfterViewInit, Component, ElementRef, OnDestroy, ViewChild } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, OnDestroy, OnInit, ViewChild, signal } from '@angular/core';
+
+import { DashboardService } from './dashboard.service';
 import { CommonModule } from '@angular/common';
 import { Chart, type ChartConfiguration, registerables } from 'chart.js';
 
@@ -11,9 +13,23 @@ Chart.register(...registerables);
   templateUrl: './dashboard.html',
   styleUrls: ['./dashboard.css']
 })
-export class Dashboard implements AfterViewInit, OnDestroy {
+export class Dashboard implements AfterViewInit, OnDestroy, OnInit {
+  totalContacts = signal<number>(0);
+  totalCampaigns = signal<number>(0);
+
+  constructor(private dashboardService: DashboardService) {}
+
+  ngOnInit() {
+    this.dashboardService.getStats().subscribe(stats => {
+      this.totalContacts.set(stats.contacts);
+      this.totalCampaigns.set(stats.campaigns);
+    });
+  }
+
   @ViewChild('monthlyChart', { static: false }) monthlyChart?: ElementRef<HTMLCanvasElement>;
   private chartInstance?: Chart<'bar'>;
+
+
 
   ngAfterViewInit() {
     if (!this.monthlyChart) {
