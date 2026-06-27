@@ -1,0 +1,315 @@
+<div class="font-sans">
+  <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div>
+      <h2 class="text-2xl font-semibold text-slate-900">Contacts</h2>
+      <p class="mt-1 text-sm text-slate-500">Manage your contact list and subscription status.</p>
+    </div>
+    <div class="flex flex-wrap gap-3">
+      <button
+        type="button"
+        class="inline-flex items-center justify-center rounded-2xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-700"
+        (click)="openImportModal()"
+      >
+        Import Contacts
+      </button>
+      <button
+        type="button"
+        class="inline-flex items-center justify-center rounded-2xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700"
+        (click)="openModal()"
+      >
+        Add Contact
+      </button>
+    </div>
+  </div>
+
+  <div *ngIf="selectedCount > 0" class="mb-6 rounded-3xl border border-emerald-200 bg-emerald-50 p-4 text-slate-700 shadow-sm">
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div class="text-sm font-medium text-slate-900">{{ selectedCount }} selected</div>
+      <div class="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          class="rounded-2xl bg-white px-4 py-3 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-100"
+          (click)="openEditTagsModal()"
+        >
+          Edit Tags
+        </button>
+        <div class="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-3 py-2">
+          <span class="text-sm text-slate-500">Change Status:</span>
+          <button
+            type="button"
+            class="rounded-2xl bg-emerald-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700"
+            (click)="changeSelectedStatus('Subscribed')"
+          >
+            Subscribed
+          </button>
+          <button
+            type="button"
+            class="rounded-2xl bg-slate-900 px-3 py-2 text-sm font-semibold text-white transition hover:bg-slate-700"
+            (click)="changeSelectedStatus('Unsubscribed')"
+          >
+            Unsubscribed
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+    <div class="px-4 py-4 sm:px-6">
+      <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div class="text-sm font-medium text-slate-700">Contacts</div>
+        <div class="text-sm text-slate-500">{{ contacts.length }} contacts</div>
+      </div>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="min-w-full border-separate border-spacing-0 text-sm text-slate-700">
+        <thead class="bg-slate-50 text-left text-xs uppercase tracking-[0.16em] text-slate-500">
+          <tr>
+            <th class="px-4 py-3 w-12">
+              <input
+                type="checkbox"
+                class="h-4 w-4 rounded border-slate-300 text-slate-700"
+                [checked]="allSelected"
+                (change)="toggleSelectAll($any($event.target).checked)"
+              />
+            </th>
+            <th class="px-4 py-3">Name</th>
+            <th class="px-4 py-3">Phone Number</th>
+            <th class="px-4 py-3">Status</th>
+            <th class="px-4 py-3">Tags</th>
+            <th class="px-4 py-3">Subscribed On</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-200 bg-white">
+          <tr *ngFor="let contact of contacts" class="hover:bg-slate-50">
+            <td class="px-4 py-4 align-middle">
+              <input
+                type="checkbox"
+                class="h-4 w-4 rounded border-slate-300 text-slate-700"
+                [checked]="selectedContacts.has(contact)"
+                (change)="toggleSelection(contact, $any($event.target).checked)"
+              />
+            </td>
+            <td class="px-4 py-4 font-medium text-slate-900">{{ contact.name }}</td>
+            <td class="px-4 py-4 text-slate-600">{{ contact.phone }}</td>
+            <td class="px-4 py-4">
+              <span
+                class="inline-flex rounded-full px-3 py-1 text-xs font-semibold"
+                [ngClass]="{
+                  'bg-emerald-100 text-emerald-700': contact.status === 'Subscribed',
+                  'bg-slate-100 text-slate-600': contact.status === 'Unsubscribed'
+                }"
+              >
+                {{ contact.status }}
+              </span>
+            </td>
+            <td class="px-4 py-4">
+              <div class="flex flex-wrap gap-2">
+                <span
+                  *ngFor="let tag of contact.tags"
+                  class="rounded-full border border-slate-200 bg-slate-100 px-2 py-1 text-[11px] font-medium uppercase tracking-[0.12em] text-slate-600"
+                >
+                  {{ tag }}
+                </span>
+              </div>
+            </td>
+            <td class="px-4 py-4 text-slate-600">{{ contact.subscribedOn }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="flex flex-col gap-4 border-t border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div class="text-sm text-slate-500">Showing {{ contacts.length }} contacts</div>
+      <div class="flex flex-wrap items-center justify-end gap-2">
+        <button class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-600 transition hover:bg-slate-100" type="button">Previous</button>
+        <button class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-600 transition hover:bg-slate-100" type="button">1</button>
+        <button class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-600 transition hover:bg-slate-100" type="button">2</button>
+        <button class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-600 transition hover:bg-slate-100" type="button">3</button>
+        <button class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-600 transition hover:bg-slate-100" type="button">Next</button>
+      </div>
+    </div>
+  </div>
+
+  <div *ngIf="isModalOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 px-4 py-6">
+    <div class="w-full max-w-2xl rounded-[2rem] bg-white p-6 shadow-2xl">
+      <div class="mb-6 flex items-start justify-between gap-4">
+        <div>
+          <h3 class="text-xl font-semibold text-slate-900">Add Contact</h3>
+          <p class="mt-1 text-sm text-slate-500">Enter contact details to add a new subscribed contact.</p>
+        </div>
+        <button type="button" class="rounded-2xl bg-slate-100 px-3 py-2 text-sm text-slate-600 transition hover:bg-slate-200" (click)="closeModal()">Close</button>
+      </div>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <label class="space-y-2 text-sm font-medium text-slate-700">
+          Full Name
+          <input
+            type="text"
+            [value]="contactForm.fullName"
+            (input)="contactForm.fullName = $any($event.target).value"
+            class="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-emerald-400 focus:bg-white"
+          />
+          <p *ngIf="formErrors.fullName" class="text-sm text-rose-600">{{ formErrors.fullName }}</p>
+        </label>
+
+        <label class="space-y-2 text-sm font-medium text-slate-700">
+          Phone Number
+          <input
+            type="text"
+            [value]="contactForm.phone"
+            (input)="contactForm.phone = $any($event.target).value"
+            placeholder="+962 7 0000 0000"
+            class="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-emerald-400 focus:bg-white"
+          />
+          <p *ngIf="formErrors.phone" class="text-sm text-rose-600">{{ formErrors.phone }}</p>
+        </label>
+
+        <label class="space-y-2 text-sm font-medium text-slate-700 sm:col-span-2">
+          Tags
+          <input
+            type="text"
+            [value]="contactForm.tags"
+            (input)="contactForm.tags = $any($event.target).value"
+            placeholder="e.g. VIP, Retail"
+            class="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-emerald-400 focus:bg-white"
+          />
+          <p class="text-sm text-slate-500">Separate tags with commas.</p>
+        </label>
+      </div>
+
+      <div class="mt-6 flex flex-col gap-3 border-t border-slate-200 pt-4 sm:flex-row sm:justify-end">
+        <button
+          type="button"
+          class="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-100"
+          (click)="closeModal()"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          class="rounded-2xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700"
+          (click)="saveContact()"
+        >
+          Save
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div *ngIf="isImportModalOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 px-4 py-6">
+    <div class="w-full max-w-2xl rounded-[2rem] bg-white p-6 shadow-2xl">
+      <div class="mb-6 flex items-start justify-between gap-4">
+        <div>
+          <h3 class="text-xl font-semibold text-slate-900">Import Contacts</h3>
+          <p class="mt-1 text-sm text-slate-500">Use a CSV template to add contacts in bulk.</p>
+        </div>
+        <button type="button" class="rounded-2xl bg-slate-100 px-3 py-2 text-sm text-slate-600 transition hover:bg-slate-200" (click)="closeImportModal()">Close</button>
+      </div>
+
+      <div class="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
+        <div class="rounded-3xl border border-slate-200 bg-slate-50 p-5">
+          <div class="mb-3 text-sm font-semibold text-slate-700">Step 1</div>
+          <p class="text-sm text-slate-600">Download the CSV template and fill it with Name, Phone, and Tags.</p>
+          <button
+            type="button"
+            class="mt-4 rounded-2xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700"
+            (click)="downloadTemplate()"
+          >
+            Download CSV Template
+          </button>
+          <button
+            type="button"
+            class="mt-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-100"
+            (click)="goToImportStep()"
+          >
+            Continue to Upload
+          </button>
+        </div>
+
+        <div class="rounded-3xl border border-slate-200 bg-slate-50 p-5">
+          <div class="mb-3 text-sm font-semibold text-slate-700">Step 2</div>
+          <p class="text-sm text-slate-600">Upload your completed CSV file and review the import results.</p>
+          <label class="mt-4 flex flex-col gap-2 rounded-2xl border border-dashed border-slate-200 bg-white px-4 py-5 text-sm text-slate-500 transition hover:border-slate-300">
+            <span class="font-medium text-slate-700">Choose CSV file</span>
+            <input type="file" accept="text/csv" (change)="handleCsvUpload($event)" class="cursor-pointer" />
+          </label>
+          <div *ngIf="importFileName" class="mt-4 rounded-2xl bg-slate-100 px-4 py-3 text-sm text-slate-600">
+            Selected file: <span class="font-semibold text-slate-900">{{ importFileName }}</span>
+          </div>
+          <p *ngIf="importError" class="mt-4 text-sm text-rose-600">{{ importError }}</p>
+          <div *ngIf="importStep === 2" class="mt-4 grid gap-3 sm:grid-cols-2">
+            <div class="rounded-2xl bg-slate-100 p-4 text-sm text-slate-700">
+              <div class="text-xs uppercase tracking-[0.16em] text-slate-500">Imported</div>
+              <div class="mt-2 text-2xl font-semibold text-slate-900">{{ importStats.imported }}</div>
+            </div>
+            <div class="rounded-2xl bg-slate-100 p-4 text-sm text-slate-700">
+              <div class="text-xs uppercase tracking-[0.16em] text-slate-500">Skipped</div>
+              <div class="mt-2 text-2xl font-semibold text-slate-900">{{ importStats.skipped }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-6 flex flex-col gap-3 border-t border-slate-200 pt-4 sm:flex-row sm:justify-end">
+        <button
+          type="button"
+          class="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-100"
+          (click)="closeImportModal()"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          class="rounded-2xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700"
+          [disabled]="!importFile"
+          (click)="importContacts()"
+        >
+          Import Contacts
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div *ngIf="isEditTagsModalOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 px-4 py-6">
+    <div class="w-full max-w-lg rounded-[2rem] bg-white p-6 shadow-2xl">
+      <div class="mb-6 flex items-start justify-between gap-4">
+        <div>
+          <h3 class="text-xl font-semibold text-slate-900">Edit Tags</h3>
+          <p class="mt-1 text-sm text-slate-500">Apply comma-separated tags to all selected contacts.</p>
+        </div>
+        <button type="button" class="rounded-2xl bg-slate-100 px-3 py-2 text-sm text-slate-600 transition hover:bg-slate-200" (click)="closeEditTagsModal()">Close</button>
+      </div>
+
+      <label class="space-y-2 text-sm font-medium text-slate-700">
+        Tags
+        <input
+          type="text"
+          [value]="bulkTagText"
+          (input)="bulkTagText = $any($event.target).value"
+          placeholder="e.g. VIP, Retail"
+          class="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-emerald-400 focus:bg-white"
+        />
+      </label>
+      <p class="mt-2 text-sm text-slate-500">Separate tags with commas. The tags will replace tags for selected contacts.</p>
+      <p *ngIf="bulkTagError" class="mt-3 text-sm text-rose-600">{{ bulkTagError }}</p>
+
+      <div class="mt-6 flex flex-col gap-3 border-t border-slate-200 pt-4 sm:flex-row sm:justify-end">
+        <button
+          type="button"
+          class="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-100"
+          (click)="closeEditTagsModal()"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          class="rounded-2xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700"
+          (click)="applyBulkTags()"
+        >
+          Apply Tags
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
