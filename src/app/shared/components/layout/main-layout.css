@@ -1,7 +1,0 @@
-/* Main layout styles for dashboard pages */
-html, body, :host {
-  margin: 0;
-  padding: 0;
-  min-height: 100%;
-  display: block;
-}
