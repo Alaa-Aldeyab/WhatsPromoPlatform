@@ -10,8 +10,7 @@ const authMiddleware = (req, res, next) => {
   const token = authHeader.split(' ')[1];
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-// Decoded JWT payload logging removed
-    // Attach user info (e.g., id) to request
+    console.log('DEBUG: authMiddleware decoded JWT', decoded);
     req.user = decoded;
     next();
   } catch (err) {

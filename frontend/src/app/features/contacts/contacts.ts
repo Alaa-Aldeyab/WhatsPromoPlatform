@@ -1,6 +1,9 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { ContactsService, Contact as ApiContact } from './contacts.service';
+import { WhatsAppService } from './whatsapp.service';
+import { finalize } from 'rxjs/operators';
 
 /**
  * Local Contact interface extends the API Contact, adding optional fields used in the UI.
@@ -22,13 +25,14 @@ export interface ImportPreviewRow {
 @Component({
   selector: 'app-contacts',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, FormsModule],
   templateUrl: './contacts.html',
   styleUrl: './contacts.css',
 })
 export class Contacts implements OnInit {
   /** Service injected via Angular's inject() for convenience */
   private contactsService = inject(ContactsService);
+  private whatsappService = inject(WhatsAppService);
 
 
   /** List of contacts loaded from the backend */
@@ -38,6 +42,14 @@ export class Contacts implements OnInit {
   protected isModalOpen = false;
   protected isImportModalOpen = false;
   protected isEditTagsModalOpen = false;
+  protected isSendMsgModalOpen = false;
+
+  // WhatsApp Message fields
+  protected selectedContactForMsg: Contact | null = null;
+  protected waMessageText = '';
+  protected isSendingWaMessage = false;
+  protected waSuccessMessage = '';
+  protected waErrorMessage = '';
   protected importRows: ImportPreviewRow[] = [];
   protected importStep = 1;
   protected importFileName = '';
@@ -47,6 +59,11 @@ export class Contacts implements OnInit {
   protected bulkTagText = '';
   protected bulkTagError = '';
 
+  // Pagination state
+  protected currentPage = 1;
+  protected pageSize = 10;
+  protected totalPages = 0;
+  protected totalContacts = 0;
   /** Form model for creating a contact */
   protected contactForm = {
     fullName: '',
@@ -69,18 +86,46 @@ export class Contacts implements OnInit {
 
 
   /** Load contacts from the backend */
-  private loadContacts(): void {
-    this.contactsService.getContacts().subscribe({
-      next: (resp) => {
-
-        if (resp.success) this.contacts = resp.data;
-      },
-      error: () => {
-        // In a real app we would show a toast; omitted for brevity.
-      },
-    });
+  private loadContacts(page: number = 1): void {
+    this.contactsService
+      .getContacts({ page: page, limit: this.pageSize })
+      .subscribe({
+        next: (resp: any) => {
+          if (resp.success) {
+            this.contacts = resp.data;
+            const pagination = resp.pagination || {};
+            this.totalContacts = pagination.total ?? this.contacts.length;
+            this.currentPage = pagination.page ?? page;
+            this.totalPages = pagination.pages ?? 1;
+          }
+        },
+        error: () => {
+          // In a real app we would show a toast; omitted for brevity.
+        },
+      });
+  }
+  /** Pagination navigation */
+  protected goToPage(page: number): void {
+    if (page >= 1 && page <= this.totalPages) {
+      this.loadContacts(page);
+    }
   }
 
+  protected previousPage(): void {
+    if (this.currentPage > 1) {
+      this.loadContacts(this.currentPage - 1);
+    }
+  }
+
+  protected pageNumbers(): number[] {
+    return Array.from({ length: this.totalPages }, (_, i) => i + 1);
+  }
+
+  protected nextPage(): void {
+    if (this.currentPage < this.totalPages) {
+      this.loadContacts(this.currentPage + 1);
+    }
+  }
   protected openModal(): void {
     this.isModalOpen = true;
     this.resetForm();
@@ -360,5 +405,53 @@ export class Contacts implements OnInit {
   protected clearErrors() {
     this.formErrors.fullName = '';
     this.formErrors.phone = '';
+  }
+
+  protected openSendMsgModal(contact: Contact) {
+    this.selectedContactForMsg = contact;
+    this.waMessageText = '';
+    this.waSuccessMessage = '';
+    this.waErrorMessage = '';
+    this.isSendMsgModalOpen = true;
+  }
+
+  protected closeSendMsgModal() {
+    this.isSendMsgModalOpen = false;
+    this.selectedContactForMsg = null;
+    this.waMessageText = '';
+    this.waSuccessMessage = '';
+    this.waErrorMessage = '';
+  }
+
+  protected sendWaMessage() {
+    if (!this.selectedContactForMsg || !this.waMessageText.trim()) return;
+    this.isSendingWaMessage = true;
+    this.waSuccessMessage = '';
+    this.waErrorMessage = '';
+
+    const phone = this.selectedContactForMsg.phone;
+    const msg = this.waMessageText;
+
+    this.whatsappService.sendWhatsAppMessage(phone, msg).pipe(
+      // Ensure loading flag is cleared regardless of outcome
+      finalize(() => this.isSendingWaMessage = false)
+    ).subscribe({
+      next: (resp) => {
+        if (resp.success) {
+          this.waSuccessMessage = 'WhatsApp message sent successfully!';
+          this.waMessageText = '';
+          // Close modal after a short delay to show success message
+          setTimeout(() => {
+            this.closeSendMsgModal();
+            this.waSuccessMessage = '';
+          }, 1500);
+        } else {
+          this.waErrorMessage = resp.message || 'Failed to send message.';
+        }
+      },
+      error: (err) => {
+        this.waErrorMessage = err.error?.message || err.message || 'Server error occurred.';
+      }
+    });
   }
 }

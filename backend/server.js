@@ -27,6 +27,7 @@ const campaignRoutes = require("./src/routes/campaignRoutes");
 const settingsRoutes = require("./src/routes/settingsRoutes");
 const uploadRoutes = require("./src/routes/uploadRoutes");
 const conversationRoutes = require("./src/routes/conversationRoutes");
+const whatsappRoutes = require("./src/routes/whatsappRoutes");
 
 
 // Middleware
@@ -34,6 +35,13 @@ const errorHandler = require("./src/middleware/errorMiddleware");
 
 app.use(cors());
 app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+app.use((req, res, next) => {
+  if (!req.body) {
+    req.body = {};
+  }
+  next();
+});
 app.use(morgan("dev"));
 
 // Test Database Connection
@@ -53,11 +61,13 @@ app.get("/", (req, res) => {
 // API Routes
 app.use("/api/users", userRoutes);
 app.use("/api/contacts", contactRoutes);
+
 app.use("/api/templates", templateRoutes);
 app.use("/api/campaigns", campaignRoutes);
 app.use("/api/settings", settingsRoutes);
 app.use("/api/uploads", uploadRoutes);
 app.use("/api/conversations", conversationRoutes);
+app.use("/api/whatsapp", whatsappRoutes);
 
 // Error Handler
 app.use(errorHandler);

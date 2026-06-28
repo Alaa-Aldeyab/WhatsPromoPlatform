@@ -21,7 +21,7 @@ const getUsers = async (req, res) => {
 
 // Register a new user
 const registerUser = async (req, res, next) => {
-  const { full_name, email, password } = req.body;
+  const { full_name, email, password } = req.body || {};
   if (!full_name || !email || !password) {
     return res.status(400).json({ success: false, message: "All fields are required" });
   }
@@ -56,7 +56,7 @@ const registerUser = async (req, res, next) => {
 
 // Login an existing user
 const loginUser = async (req, res, next) => {
-  const { email, password } = req.body;
+  const { email, password } = req.body || {};
   if (!email || !password) {
     return res.status(400).json({ success: false, message: "Email and password are required" });
   }
@@ -66,17 +66,25 @@ const loginUser = async (req, res, next) => {
       return res.status(401).json({ success: false, message: "Invalid credentials" });
     }
     const user = result.rows[0];
-    // Fetch the store id for this user
-    const storeResult = await pool.query("SELECT id FROM stores WHERE user_id = $1", [user.id]);
-    if (storeResult.rows.length) {
+    // Ensure the user has an associated store (create if missing)
+    let storeResult = await pool.query("SELECT id FROM stores WHERE user_id = $1", [user.id]);
+    if (!storeResult.rows.length) {
+      const insertRes = await pool.query(
+        "INSERT INTO stores (user_id, store_name) VALUES ($1, 'My Store') RETURNING id",
+        [user.id]
+      );
+      user.store_id = insertRes.rows[0].id;
+    } else {
       user.store_id = storeResult.rows[0].id;
     }
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
       return res.status(401).json({ success: false, message: "Invalid credentials" });
     }
+    console.log('DEBUG store_id before token', user.store_id);
     const token = generateToken(user);
     delete user.password;
+    console.log('DEBUG: login response payload', { token, user });
     res.status(200).json({ success: true, token, user });
   } catch (err) {
     next(err);
