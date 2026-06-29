@@ -81,10 +81,8 @@ const loginUser = async (req, res, next) => {
     if (!isMatch) {
       return res.status(401).json({ success: false, message: "Invalid credentials" });
     }
-    console.log('DEBUG store_id before token', user.store_id);
     const token = generateToken(user);
     delete user.password;
-    console.log('DEBUG: login response payload', { token, user });
     res.status(200).json({ success: true, token, user });
   } catch (err) {
     next(err);

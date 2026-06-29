@@ -1,7 +1,9 @@
 const campaignModel = require('../models/campaignModel');
-const templateModel = require('../models/templateModel'); // already added
-const contactModel = require('../models/contactModel'); // added for validation
-
+const templateModel = require('../models/templateModel');
+const contactModel = require('../models/contactModel');
+const conversationModel = require('../models/conversationModel');
+const messageModel = require('../models/messageModel');
+const { sendWhatsAppMessageCore } = require('./whatsappController');
 // Helper: validate contact IDs exist
 const validateContactIds = async (ids) => {
   if (!Array.isArray(ids)) return { valid: false, missing: [] };
@@ -10,6 +12,57 @@ const validateContactIds = async (ids) => {
   const foundIds = result.map(c => c.id);
   const missing = ids.filter(id => !foundIds.includes(id));
   return { valid: missing.length === 0, missing };
+};
+
+// Helper: execute campaign sending
+const executeCampaign = async (campaign, contactIds) => {
+  if (campaign.status !== 'Sent' && campaign.status !== 'immediate') return;
+
+  try {
+    const templates = await templateModel.getTemplates();
+    const template = templates.find(t => t.id === campaign.template_id);
+    if (!template) {
+      console.error(`Campaign ${campaign.id}: Template not found`);
+      return;
+    }
+
+    const contacts = await contactModel.getContactsByIds(contactIds);
+    
+    // Process sending asynchronously without blocking the request
+    for (const contact of contacts) {
+      try {
+        const result = await sendWhatsAppMessageCore(contact.phone, template.name, "Campaign Message");
+        
+        if (result.ok && result.data.messages?.[0]?.id) {
+          const metaMessageId = result.data.messages[0].id;
+          
+          let conversation = await conversationModel.getConversationByContactId(contact.id);
+          if (!conversation) {
+            conversation = await conversationModel.createConversation(contact.id);
+          }
+          
+          await messageModel.createMessage(
+            conversation.id,
+            'outgoing',
+            `[Campaign: ${campaign.name}]`, 
+            metaMessageId,
+            'sent'
+          );
+          await conversationModel.updateLastMessageAt(conversation.id, new Date());
+          console.log(`Campaign ${campaign.id}: Sent to ${contact.phone}`);
+        } else {
+          console.error(`Campaign ${campaign.id}: Failed to send to ${contact.phone}`, result.data);
+        }
+      } catch (err) {
+        console.error(`Campaign ${campaign.id}: Error sending to ${contact.phone}`, err);
+      }
+    }
+    
+    // Update campaign status to Completed once done
+    await campaignModel.updateCampaign(campaign.id, campaign.name, campaign.template_id, 'Completed', campaign.schedule_type, campaign.scheduled_at, null);
+  } catch (err) {
+    console.error(`Error executing campaign ${campaign.id}:`, err);
+  }
 };
 
 // Create Campaign
@@ -54,6 +107,12 @@ const createCampaign = async (req, res) => {
       scheduled_at,
       contact_ids
     );
+    
+    // Execute campaign asynchronously
+    if (status === 'Sent' || status === 'immediate') {
+      executeCampaign(campaign, contact_ids).catch(console.error);
+    }
+    
     res.status(201).json({ success: true, data: campaign });
   } catch (error) {
     console.error('❌ createCampaign error:', error);
@@ -125,6 +184,12 @@ const updateCampaign = async (req, res) => {
       scheduled_at,
       contact_ids
     );
+    
+    // Execute campaign asynchronously
+    if (status === 'Sent' || status === 'immediate') {
+      executeCampaign(campaign, contact_ids).catch(console.error);
+    }
+
     res.json({ success: true, data: campaign });
   } catch (error) {
     console.error('❌ updateCampaign error:', error);

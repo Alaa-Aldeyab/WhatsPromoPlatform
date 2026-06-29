@@ -76,7 +76,53 @@ const createOutgoingMessageHandler = asyncHandler(async (req, res) => {
   if (diffMs > hours24) {
     return res.status(403).json({ success: false, message: 'Reply window expired' });
   }
-  const message = await createMessage(id, 'outgoing', content);
+
+  // --- NEW: Send to Meta API as a free-form text message (valid within 24h window) ---
+  const token = (process.env.WHATSAPP_ACCESS_TOKEN || "").trim();
+  const phoneNumberId = (process.env.WHATSAPP_PHONE_NUMBER_ID || "").trim();
+  let metaMessageId = null;
+
+  if (token && phoneNumberId) {
+    const fetch = require("node-fetch");
+    // Normalize phone (assuming conversation.contact_phone is in DB in local format)
+    const digits = String(conversation.contact_phone).replace(/\D/g, "");
+    let normalizedTo = digits;
+    if (digits.startsWith("00")) normalizedTo = digits.slice(2);
+    else if (digits.startsWith("0") && digits.length <= 10) normalizedTo = "962" + digits.slice(1);
+
+    const url = `https://graph.facebook.com/v20.0/${phoneNumberId}/messages`;
+    const payload = {
+      messaging_product: "whatsapp",
+      recipient_type: "individual",
+      to: normalizedTo,
+      type: "text",
+      text: {
+        preview_url: false,
+        body: content
+      }
+    };
+
+    const metaRes = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${token}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(payload)
+    });
+    
+    if (metaRes.ok) {
+      const data = await metaRes.json();
+      metaMessageId = data.messages?.[0]?.id;
+    } else {
+      const errorData = await metaRes.text();
+      console.error("Meta API error in conversation reply:", errorData);
+      return res.status(500).json({ success: false, message: 'Failed to send message to Meta API' });
+    }
+  }
+
+  // Save outgoing message to DB
+  const message = await createMessage(id, 'outgoing', content, metaMessageId, 'sent');
   await updateLastMessageAt(id, now);
   res.status(201).json({ success: true, data: message });
 });

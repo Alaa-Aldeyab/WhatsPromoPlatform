@@ -433,25 +433,29 @@ export class Contacts implements OnInit {
     const msg = this.waMessageText;
 
     this.whatsappService.sendWhatsAppMessage(phone, msg).pipe(
-      // Ensure loading flag is cleared regardless of outcome
-      finalize(() => this.isSendingWaMessage = false)
+      finalize(() => {
+        this.isSendingWaMessage = false;
+      })
     ).subscribe({
       next: (resp) => {
         if (resp.success) {
-          this.waSuccessMessage = 'WhatsApp message sent successfully!';
-          this.waMessageText = '';
-          // Close modal after a short delay to show success message
-          setTimeout(() => {
-            this.closeSendMsgModal();
-            this.waSuccessMessage = '';
-          }, 1500);
+          // Close the modal and clear state immediately on success
+          this.closeSendMsgModal();
+          
+          // Show a success message
+          alert('WhatsApp message sent successfully!');
         } else {
           this.waErrorMessage = resp.message || 'Failed to send message.';
         }
       },
       error: (err) => {
-        this.waErrorMessage = err.error?.message || err.message || 'Server error occurred.';
+        const body = err.error;
+        this.waErrorMessage =
+          (body && body.message) ? body.message :
+          (body && body.error && body.error.message) ? body.error.message :
+          err.message || 'Server error occurred. Please try again.';
       }
     });
   }
+
 }

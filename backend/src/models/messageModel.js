@@ -5,10 +5,10 @@ const pool = require('../config/db');
  * Create a new message for a conversation.
  * direction should be 'incoming' or 'outgoing'.
  */
-const createMessage = async (conversationId, direction, content) => {
+const createMessage = async (conversationId, direction, content, metaMessageId = null, status = 'sent') => {
   const result = await pool.query(
-    `INSERT INTO messages (conversation_id, direction, content) VALUES ($1, $2, $3) RETURNING *`,
-    [conversationId, direction, content]
+    `INSERT INTO messages (conversation_id, direction, content, meta_message_id, status) VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+    [conversationId, direction, content, metaMessageId, status]
   );
   return result.rows[0];
 };
@@ -37,8 +37,20 @@ const getLatestIncomingMessage = async (conversationId) => {
   return result.rows[0];
 };
 
+/**
+ * Update message status by Meta message ID.
+ */
+const updateMessageStatus = async (metaMessageId, status) => {
+  const result = await pool.query(
+    `UPDATE messages SET status = $1 WHERE meta_message_id = $2 RETURNING *`,
+    [status, metaMessageId]
+  );
+  return result.rows[0];
+};
+
 module.exports = {
   createMessage,
   getMessages,
   getLatestIncomingMessage,
+  updateMessageStatus,
 };

@@ -54,9 +54,24 @@ const updateLastMessageAt = async (conversationId, timestamp = new Date()) => {
   );
 };
 
+/**
+ * Get a single conversation by contact_id.
+ */
+const getConversationByContactId = async (contactId) => {
+  const result = await pool.query(
+    `SELECT c.*, ct.name AS contact_name, ct.phone AS contact_phone
+     FROM conversations c
+     JOIN contacts ct ON ct.id = c.contact_id
+     WHERE c.contact_id = $1 LIMIT 1`,
+    [contactId]
+  );
+  return result.rows[0];
+};
+
 module.exports = {
   createConversation,
   getConversations,
   getConversationById,
   updateLastMessageAt,
+  getConversationByContactId,
 };

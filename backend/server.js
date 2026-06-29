@@ -28,6 +28,7 @@ const settingsRoutes = require("./src/routes/settingsRoutes");
 const uploadRoutes = require("./src/routes/uploadRoutes");
 const conversationRoutes = require("./src/routes/conversationRoutes");
 const whatsappRoutes = require("./src/routes/whatsappRoutes");
+const webhookRoutes = require("./src/routes/webhookRoutes");
 
 
 // Middleware
@@ -68,6 +69,7 @@ app.use("/api/settings", settingsRoutes);
 app.use("/api/uploads", uploadRoutes);
 app.use("/api/conversations", conversationRoutes);
 app.use("/api/whatsapp", whatsappRoutes);
+app.use("/api/webhook", webhookRoutes);
 
 // Error Handler
 app.use(errorHandler);

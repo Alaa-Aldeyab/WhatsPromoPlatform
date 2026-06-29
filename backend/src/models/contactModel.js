@@ -4,7 +4,7 @@ const db = require("../config/db");
 const getContactsByIds = async (ids) => {
   if (!Array.isArray(ids) || ids.length === 0) return [];
   const result = await db.query(
-    `SELECT id FROM contacts WHERE id = ANY($1::int[])`,
+    `SELECT * FROM contacts WHERE id = ANY($1::int[])`,
     [ids]
   );
   return result.rows;
@@ -119,9 +119,18 @@ const bulkInsertFromRows = async (rows) => {
   return result.rowCount;
 };
 
+const getContactByPhone = async (phone) => {
+  const result = await db.query(
+    "SELECT * FROM contacts WHERE phone = $1 LIMIT 1",
+    [phone]
+  );
+  return result.rows[0];
+};
+
 module.exports = {
   getAllContacts,
   getContactById,
+  getContactByPhone,
   addContact,
   updateContact,
   deleteContact,
